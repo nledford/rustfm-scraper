@@ -1,0 +1,2 @@
+[alias]
+sqlx = ["bin", "sqlx"]

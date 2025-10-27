@@ -12,3 +12,5 @@
 *.db-shm
 *.db-wal
 *.log
+
+.bin/

@@ -29,3 +29,8 @@ serde_json = "1.0.79"
 sqlx = { version = "0.5.11", features = [ "runtime-tokio-rustls", "chrono", "sqlite" ] }
 tempfile = "3.3.0"
 tokio = { version = "1.17.0", features = [ "full" ] }
+
+[package.metadata.bin]
+sqlx-cli = { version = "0.5.11", locked = true, bins = [
+    "sqlx",
+] }
