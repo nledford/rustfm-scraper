@@ -91,14 +91,15 @@ async fn insert_scrobble(scrobble: SavedScrobble, pool: &SqlitePool) -> Result<i
 
     let id = sqlx::query!(
         r#"
-        INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc)
-        VALUES (?1, ?2, ?3, ?4, ?5)
+        INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc, mbid)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
         "#,
         scrobble.title,
         scrobble.artist,
         scrobble.album,
         scrobble.loved,
         scrobble.timestamp_utc,
+        scrobble.mbid,
     )
         .execute(&mut conn)
         .await?

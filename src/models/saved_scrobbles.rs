@@ -128,6 +128,7 @@ pub struct SavedScrobble {
     pub loved: bool,
     pub datetime_local: DateTime<Local>,
     pub timestamp_utc: i64,
+    pub mbid: Option<String>,
 }
 
 impl SavedScrobble {
@@ -139,6 +140,10 @@ impl SavedScrobble {
             loved: scrobble.loved(),
             datetime_local: scrobble.date().datetime_local(),
             timestamp_utc: scrobble.date().time_stamp(),
+            mbid: match scrobble.mbid.is_empty() {
+                true => None,
+                false => Some(scrobble.mbid.clone()),
+            },
         }
     }
 
