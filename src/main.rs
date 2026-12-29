@@ -97,6 +97,9 @@ async fn run() -> Result<()> {
     }
 
     println!("\nDone!");
+    println!(
+        "Data provided by Last.fm — https://www.last.fm — subject to the Last.fm API Terms of Service (https://www.last.fm/api/tos)"
+    );
 
     Ok(())
 }

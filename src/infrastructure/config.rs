@@ -1,11 +1,12 @@
 use std::fs::{self, File};
-use std::io::{BufReader, BufWriter};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
 use crate::application::config::Config;
 use crate::application::ports::{ConfigLoadResult, ConfigStore};
+use crate::infrastructure::fs::{ensure_private_dir, set_private_file_permissions, write_atomic};
 
 static CRATE_NAME: &str = env!("CARGO_CRATE_NAME");
 
@@ -42,6 +43,10 @@ impl ConfigStore for FileConfigStore {
             return Ok(ConfigLoadResult::Missing);
         }
 
+        if let Some(parent) = self.path.parent() {
+            ensure_private_dir(parent)?;
+        }
+        set_private_file_permissions(&self.path)?;
         let file = File::open(&self.path).context("Error opening config file")?;
         let reader = BufReader::new(file);
 
@@ -52,15 +57,10 @@ impl ConfigStore for FileConfigStore {
     }
 
     fn save(&self, config: &Config) -> Result<()> {
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent).context("Error creating config directory")?;
-        }
-
-        let file = File::create(&self.path).context("Error creating config file")?;
-        let writer = BufWriter::new(file);
-        serde_json::to_writer_pretty(writer, config).context("Error writing config file")?;
-
-        Ok(())
+        write_atomic(&self.path, |file| {
+            serde_json::to_writer_pretty(file, config).context("Error writing config file")?;
+            Ok(())
+        })
     }
 
     fn delete(&self) -> Result<()> {

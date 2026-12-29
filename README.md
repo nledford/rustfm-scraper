@@ -27,6 +27,10 @@ rustfm-scraper config update
 
 The data directory contains `rustfm-scraper.db` (normalized single-account SQLite schema) or `rustfm-scraper.csv`/`rustfm-scraper.json` (versioned export schema 1). `RUSTFM_TIMEZONE` overrides the timezone used for statistics; local dates are derived from stored UTC instants.
 
+## Data attribution
+
+Listening history is retrieved from Last.fm. Data provided by [Last.fm](https://www.last.fm). Use of Last.fm data is subject to the [Last.fm API Terms of Service](https://www.last.fm/api/tos).
+
 ## Development
 
 The project uses `just` for local commands and follows a hexagonal architecture with pure domain, application use cases, and infrastructure adapters. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMA.md](docs/SCHEMA.md), [docs/GLOSSARY.md](docs/GLOSSARY.md), and [docs/INVARIANTS.md](docs/INVARIANTS.md).

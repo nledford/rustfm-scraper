@@ -96,3 +96,14 @@ pub fn parse_timestamp_utc(value: &str) -> Result<i64> {
         .with_context(|| format!("Invalid UTC timestamp `{value}`"))?;
     Ok(timestamp.as_second())
 }
+
+pub const ATTRIBUTION_NOTICE: &str = "Data provided by Last.fm (https://www.last.fm). Use of this data is subject to the Last.fm API Terms of Service (https://www.last.fm/api/tos).\n";
+
+pub fn write_attribution_notice(data_dir: &std::path::Path) -> Result<()> {
+    let path = data_dir.join("rustfm-scraper.NOTICE.txt");
+    crate::infrastructure::fs::write_atomic(&path, |file| {
+        use std::io::Write;
+        file.write_all(ATTRIBUTION_NOTICE.as_bytes())?;
+        Ok(())
+    })
+}

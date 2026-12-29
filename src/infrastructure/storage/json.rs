@@ -10,8 +10,10 @@ use crate::application::ports::{
     AppendResult, FetchRunFinish, FetchRunStart, ScrobbleStore, StorageKind,
 };
 use crate::domain::{History, Scrobble, UserProfile};
-use crate::infrastructure::storage::fs::write_atomic;
-use crate::infrastructure::storage::record::{EXPORT_SCHEMA_VERSION, ScrobbleRecord};
+use crate::infrastructure::fs::write_atomic;
+use crate::infrastructure::storage::record::{
+    EXPORT_SCHEMA_VERSION, ScrobbleRecord, write_attribution_notice,
+};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct ScrobbleExport {
@@ -49,7 +51,8 @@ impl JsonStore {
             serde_json::to_writer_pretty(&mut writer, &export)?;
             writer.flush()?;
             Ok(())
-        })
+        })?;
+        write_attribution_notice(&self.data_dir)
     }
 }
 

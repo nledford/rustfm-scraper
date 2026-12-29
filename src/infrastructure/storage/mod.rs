@@ -1,7 +1,6 @@
 //! File and SQLite adapters implementing [`ScrobbleStore`].
 
 pub mod csv;
-pub(crate) mod fs;
 pub mod json;
 pub mod record;
 pub mod sqlite;

@@ -167,6 +167,11 @@ async fn data_directory_and_files_are_private() {
         fs::metadata(json.path()).unwrap().permissions().mode() & 0o777,
         0o600
     );
+    let notice = data_dir.join("rustfm-scraper.NOTICE.txt");
+    assert!(notice.exists());
+    let notice_text = fs::read_to_string(notice).unwrap();
+    assert!(notice_text.contains("Last.fm"));
+    assert!(notice_text.contains("https://www.last.fm/api/tos"));
 }
 
 #[tokio::test]
@@ -216,4 +221,44 @@ async fn failed_append_rolls_back_catalog_and_scrobble_writes() {
         let count: i64 = sqlx::query_scalar(query).fetch_one(&pool).await.unwrap();
         assert_eq!(count, 0, "query {query} was not rolled back");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn config_file_and_parent_directory_are_private() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use rustfm_scraper::application::config::{Config, StorageFormat};
+    use rustfm_scraper::application::ports::ConfigStore;
+    use rustfm_scraper::infrastructure::config::FileConfigStore;
+
+    let dir = TempDir::new();
+    let path = dir.path.join("nested/config.json");
+    let store = FileConfigStore::new(&path);
+    store
+        .save(&Config::new(
+            "secret-key".into(),
+            "tester".into(),
+            StorageFormat::Sqlite,
+        ))
+        .unwrap();
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        fs::metadata(path.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(store.load().is_ok());
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
 }
