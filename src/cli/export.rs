@@ -50,4 +50,7 @@ pub struct TealExport {
     /// PDS base URL; defaults to `RUSTFM_TEAL_PDS`
     #[arg(long)]
     pub pds_url: Option<String>,
+    /// Log out and remove the stored teal.fm OAuth session
+    #[arg(long)]
+    pub logout: bool,
 }

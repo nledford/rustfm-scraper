@@ -14,7 +14,7 @@ use crate::application::ports::{
 };
 
 const USER_AGENT: &str = concat!("rustfm-scraper/", env!("CARGO_PKG_VERSION"));
-const COLLECTION: &str = "fm.teal.feed.play";
+pub(crate) const COLLECTION: &str = "fm.teal.feed.play";
 const TEAL_MAX_ATTEMPTS: u32 = 5;
 const TID_ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
 
@@ -27,7 +27,7 @@ struct PutRecordRequest {
 }
 
 #[derive(Debug, Serialize)]
-struct TealPlay {
+pub(crate) struct TealPlay {
     #[serde(rename = "trackName")]
     track_name: String,
     #[serde(rename = "recordingMbId", skip_serializing_if = "Option::is_none")]
@@ -59,7 +59,7 @@ fn mbid_uri(value: Option<&str>) -> Option<String> {
     value.map(|value| format!("mbid:{value}"))
 }
 
-fn teal_play(item: &ExportItem) -> Result<TealPlay, DestinationError> {
+pub(crate) fn teal_play(item: &ExportItem) -> Result<TealPlay, DestinationError> {
     let listen = &item.listen;
     let played_time = Timestamp::from_second(listen.timestamp_utc)
         .map_err(|err| DestinationError::new("timestamp", err.to_string(), false))?
@@ -93,7 +93,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 ///
 /// TIDs are 13 base32-sortable characters: the first character is restricted to
 /// the 16-value range `[234567abcdefghij]`; the remaining 12 consume 5 bits each.
-fn deterministic_rkey(item: &ExportItem) -> String {
+pub(crate) fn deterministic_rkey(item: &ExportItem) -> String {
     let listen = &item.listen;
     let identity = format!(
         "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}",
@@ -324,6 +324,17 @@ mod tests {
                 fetched_at_utc: 1,
             },
         }
+    }
+
+    #[test]
+    fn redact_hides_access_token() {
+        let destination =
+            TealDestination::new("http://127.0.0.1:1", "did:plc:test", "super-secret-token")
+                .unwrap();
+        let redacted =
+            destination.redact("failed with super-secret-token and Bearer super-secret-token");
+        assert!(!redacted.contains("super-secret-token"));
+        assert!(redacted.contains("[REDACTED]"));
     }
 
     proptest! {

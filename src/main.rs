@@ -17,7 +17,8 @@ use rustfm_scraper::infrastructure::clock::SystemClock;
 use rustfm_scraper::infrastructure::config::FileConfigStore;
 use rustfm_scraper::infrastructure::credentials::EnvCredentialStore;
 use rustfm_scraper::infrastructure::destinations::{
-    KoitoApiDestination, KoitoFileDestination, TealDestination,
+    KeyringAuthStore, KoitoApiDestination, KoitoFileDestination, TealDestination,
+    TealOAuthDestination, login_or_resume, logout,
 };
 use rustfm_scraper::infrastructure::lastfm::LastFmClient;
 use rustfm_scraper::infrastructure::storage::{SqliteStore, Storage};
@@ -172,6 +173,15 @@ async fn export_teal(
     teal: TealExport,
     yes: bool,
 ) -> Result<()> {
+    if teal.logout {
+        let removed = logout(KeyringAuthStore::keyring()).await?;
+        if removed {
+            println!("Logged out of teal.fm OAuth session.");
+        } else {
+            println!("No stored teal.fm OAuth session found.");
+        }
+        return Ok(());
+    }
     let did = teal
         .did
         .or_else(|| env::var("RUSTFM_TEAL_DID").ok())
@@ -190,6 +200,15 @@ async fn export_teal(
             "teal.fm records are public; pass --yes to confirm publishing to {}",
             did
         );
+    }
+    if !request.dry_run && access_token.trim().is_empty() {
+        let (agent, oauth_did, oauth_pds) =
+            login_or_resume(Some(&did), KeyringAuthStore::keyring()).await?;
+        let destination = TealOAuthDestination::new(agent, oauth_did, &oauth_pds)?;
+        ExportHistory::new(store, store, &destination, clock)
+            .execute(request, reporter)
+            .await?;
+        return Ok(());
     }
     let destination = TealDestination::new(&pds_url, did, access_token)?;
     ExportHistory::new(store, store, &destination, clock)

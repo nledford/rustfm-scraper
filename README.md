@@ -24,10 +24,10 @@ rustfm-scraper fetch
 rustfm-scraper stats
 rustfm-scraper config update
 rustfm-scraper export koito
-rustfm-scraper export teal --did did:plc:example --pds-url https://pds.example --yes
+rustfm-scraper export teal --did did:plc:example --yes
 ```
 
-The data directory contains `rustfm-scraper.db` (normalized single-account SQLite schema) or `rustfm-scraper.csv`/`rustfm-scraper.json` (versioned export schema 1). Outbound export to Koito and teal.fm uses the SQLite history and is documented in [docs/EXPORT.md](docs/EXPORT.md). `RUSTFM_TIMEZONE` overrides the timezone used for statistics; local dates are derived from stored UTC instants.
+The data directory contains `rustfm-scraper.db` (normalized single-account SQLite schema) or `rustfm-scraper.csv`/`rustfm-scraper.json` (versioned export schema 1). Outbound export to Koito and teal.fm uses the SQLite history and is documented in [docs/EXPORT.md](docs/EXPORT.md). teal.fm uses browser OAuth with OS keyring storage by default, with `RUSTFM_TEAL_ACCESS_TOKEN` preserved for automation. `RUSTFM_TIMEZONE` overrides the timezone used for statistics; local dates are derived from stored UTC instants.
 
 ## Data attribution
 
