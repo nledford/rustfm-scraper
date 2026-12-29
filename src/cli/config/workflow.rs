@@ -1,32 +1,23 @@
 use std::io::{BufRead, Write};
-use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
-use crate::application::ports::{ConfigLoadResult, ConfigStore, ScrobbleStore};
-use crate::config::{Config, StorageFormat};
-use crate::infrastructure::storage::SqliteStore;
+use crate::application::config::{Config, StorageFormat};
+use crate::application::ports::{ConfigLoadResult, ConfigStore};
 
 /// Loads the stored configuration, creating one through interactive prompts when
-/// it is missing or unreadable.
-pub async fn load_or_initialize_config(
+/// it is missing or unreadable. The boolean reports whether a new config was created.
+pub fn load_or_initialize_config(
     store: &dyn ConfigStore,
     input: &mut impl BufRead,
     output: &mut impl Write,
-    data_dir: &Path,
-) -> Result<Config> {
-    loop {
-        match store.load()? {
-            ConfigLoadResult::Found(config) => return Ok(config),
-            ConfigLoadResult::Missing => {
-                let config = initialize_config(store, input, output)?;
-                ensure_sqlite_database(&config, data_dir).await?;
-            }
-            ConfigLoadResult::Invalid => {
-                eprintln!("An error occurred with your config file. Please create a new one.");
-                let config = initialize_config(store, input, output)?;
-                ensure_sqlite_database(&config, data_dir).await?;
-            }
+) -> Result<(Config, bool)> {
+    match store.load()? {
+        ConfigLoadResult::Found(config) => Ok((config, false)),
+        ConfigLoadResult::Missing => Ok((initialize_config(store, input, output)?, true)),
+        ConfigLoadResult::Invalid => {
+            eprintln!("An error occurred with your config file. Please create a new one.");
+            Ok((initialize_config(store, input, output)?, true))
         }
     }
 }
@@ -103,17 +94,6 @@ pub fn print_config(config: &Config, full_config: bool, output: &mut impl Write)
     Ok(())
 }
 
-/// Builds the SQLite database when the configuration selects SQLite storage.
-pub async fn ensure_sqlite_database(config: &Config, data_dir: &Path) -> Result<()> {
-    if let StorageFormat::Sqlite = config.storage_format {
-        SqliteStore::new(data_dir)
-            .ensure_ready(&config.default_username)
-            .await?;
-    }
-
-    Ok(())
-}
-
 fn read_line(reader: &mut impl BufRead) -> Result<String> {
     let mut input = String::new();
     let read = reader
@@ -184,7 +164,7 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::*;
-    use crate::config::FileConfigStore;
+    use crate::infrastructure::config::FileConfigStore;
 
     static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
@@ -307,8 +287,8 @@ mod tests {
         assert!(prompt.contains("Sqlite storage format was selected. Building database now..."));
     }
 
-    #[tokio::test]
-    async fn load_or_initialize_uses_existing_config_without_prompting() {
+    #[test]
+    fn load_or_initialize_uses_existing_config_without_prompting() {
         let dir = TempDir::new();
         let store = FileConfigStore::new(dir.join("config.json"));
         let existing = Config::new("key".to_string(), "tester".to_string(), StorageFormat::Json);
@@ -316,27 +296,25 @@ mod tests {
         let mut input = Cursor::new(Vec::new());
         let mut output = Vec::new();
 
-        let loaded = load_or_initialize_config(&store, &mut input, &mut output, &dir.path)
-            .await
-            .unwrap();
+        let (loaded, created) = load_or_initialize_config(&store, &mut input, &mut output).unwrap();
 
         assert_eq!(loaded, existing);
+        assert!(!created);
         assert!(output.is_empty());
     }
 
-    #[tokio::test]
-    async fn load_or_initialize_creates_missing_config() {
+    #[test]
+    fn load_or_initialize_creates_missing_config() {
         let dir = TempDir::new();
         let store = FileConfigStore::new(dir.join("config.json"));
         let mut input = Cursor::new(b"key\ntester\n1\n");
         let mut output = Vec::new();
 
-        let loaded = load_or_initialize_config(&store, &mut input, &mut output, &dir.path)
-            .await
-            .unwrap();
+        let (loaded, created) = load_or_initialize_config(&store, &mut input, &mut output).unwrap();
 
         let expected = Config::new("key".to_string(), "tester".to_string(), StorageFormat::Csv);
         assert_eq!(loaded, expected);
+        assert!(created);
         assert_eq!(saved(&store), expected);
     }
 }

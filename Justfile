@@ -34,8 +34,12 @@ test *filter:
 test-bdd:
     cargo test --test acceptance
 
+# Check the hexagonal dependency rules
+check-boundaries:
+    cargo test --test architecture
+
 # Run the checks CI requires
-verify: fmt-check lint test
+verify: fmt-check lint check-boundaries test
 
 # Alias for verify
 ci: verify

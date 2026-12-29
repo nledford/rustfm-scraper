@@ -1,12 +1,8 @@
 # Architecture
 
-`rustfm-scraper` is moving to **Hexagonal Architecture (Ports & Adapters)** with a **Clean Architecture dependency rule** and a small **DDD-lite / functional core**. It remains a single crate with strict module boundaries.
+`rustfm-scraper` uses **Hexagonal Architecture (Ports & Adapters)** with a **Clean Architecture dependency rule** and a small **DDD-lite / functional core**. It remains a single crate with strict module boundaries.
 
-## Migration status
-
-The migration is in progress (parent issue #5). The pure domain core now exists under `src/domain`; the application ports/use cases, infrastructure adapters, CLI presentation, and migration runner are being extracted incrementally.
-
-## Target layering
+## Layering
 
 ```text
 main / composition root
@@ -22,49 +18,40 @@ main / composition root
     domain / core            (pure types, invariants, stats)
         ^
         | implements
-infrastructure / adapters    (Last.fm HTTP, CSV, JSON, SQLite, config, filesystem, clock, terminal)
+infrastructure / adapters    (Last.fm HTTP, CSV, JSON, SQLite, config, filesystem, clock)
 ```
 
 ### Dependency rule
 
 - `domain` depends on nothing from the other layers. It performs no I/O and does not use HTTP, SQL, file formats, serde DTOs, clap, Tokio, or the ambient clock.
-- `application` depends on `domain` and defines the port traits it needs.
+- `application` depends on `domain` and defines the port traits it needs. Use cases contain no filesystem, HTTP, SQL, or printing.
 - `infrastructure` depends inward and implements ports.
-- `cli` depends on application use cases and presentation types.
+- `cli` depends on application use cases and presentation types; it does not construct adapters.
 - `main` is the composition root: it parses arguments, loads configuration, constructs adapters, and invokes use cases.
 - Adapters never depend on one another.
 
-## Planned modules
+`tests/architecture.rs` enforces these rules in CI through `just check-boundaries`.
+
+## Modules
 
 | Module | Responsibility |
 |---|---|
-| `domain` | `Scrobble`, `History`, `Stats`, `UserProfile`, time and history-window rules, domain errors |
-| `application` | `FetchHistory`, `CalculateStats`, config workflow, and ports (`MusicSource`, `ScrobbleStore`, `ConfigStore`, `Clock`, reporter/presenter) |
+| `domain` | `Scrobble`, `History`, `Stats`, `UserProfile`, time and history-window rules |
+| `application` | `FetchHistory`, `CalculateStats`, config schema, and ports (`MusicSource`, `ScrobbleStore`, `ConfigStore`, `Clock`, `Reporter`) |
 | `infrastructure::lastfm` | HTTP client, Last.fm DTOs and `ApiResponse`, retry/backoff, DTO-to-domain mapping |
-| `infrastructure::storage` | CSV, JSON, and SQLite adapters, `StorageFormat` factory, SQLite migrations |
-| `infrastructure::config` | Config file persistence |
-| `infrastructure::clock` | System clock and local time zone |
-| `cli` | clap command/args definitions, prompts, output formatting, progress reporting |
-
-## Current module map
-
-| Path | Current responsibility |
-|---|---|
-| `src/domain/` | Pure scrobble, history, statistics, user profile, time, and fetch-window types/rules |
-| `src/app/` | Clap command definitions plus transitional fetch/stats orchestration and output |
-| `src/config.rs` | Config schema, file I/O, prompts, and database initialization (to be split) |
-| `src/data/` | CSV/JSON/SQLite adapters; `data::record` holds serde persistence records |
-| `src/application/` | Port traits (`MusicSource`, `ScrobbleStore`, `Clock`) and use cases |
-| `src/infrastructure/lastfm/` | Last.fm HTTP client, wire DTOs, retries, and DTO-to-domain mapping behind `MusicSource` |
-| `src/utils.rs` | Locale and current-time helpers |
+| `infrastructure::storage` | CSV, JSON, and SQLite adapters, `StorageFormat` factory, persistence records, SQLite migrations |
+| `infrastructure::config` | Config file persistence and platform config path |
+| `infrastructure::clock` | System UTC clock |
+| `cli` | clap command/args definitions, prompts, output formatting, `ConsoleReporter` |
 
 ## Storage behavior
 
 - Configuration lives at `dirs::config_dir()/rustfm_scraper/config.json`.
-- Scrobbles live in the current working directory as `<username>.csv`, `<username>.json`, or `<username>.db` (paths are planned to become injectable).
+- Scrobbles live in the working directory passed to the storage adapters as `<username>.csv`, `<username>.json`, or `<username>.db`.
 - `timestamp_utc` is the canonical instant. `datetime_local` is serialized as RFC 3339 with offset using the system time zone.
 - Existing CSV/JSON files without `mbid` remain readable; missing MBIDs become `None`.
-- SQLite migrations are embedded in the binary; no `sqlx` CLI or `DATABASE_URL` is required.
+- SQLite migrations are embedded in the binary; no `sqlx` CLI or `DATABASE_URL` is required. Legacy databases are baselined by schema state and upgraded in place.
+- `RUSTFM_API_URL` overrides the Last.fm API base URL for offline tests; unset in production.
 
 ## Related documents
 
