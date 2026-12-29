@@ -46,12 +46,15 @@ The MIT and Apache-2.0 licenses cover this project's source code only. Last.fm d
 
 ## Development
 
-The project uses `just` for local commands and follows a hexagonal architecture with pure domain, application use cases, and infrastructure adapters. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMA.md](docs/SCHEMA.md), [docs/GLOSSARY.md](docs/GLOSSARY.md), and [docs/INVARIANTS.md](docs/INVARIANTS.md).
+The project uses `just` for local commands and follows a hexagonal architecture with pure domain, application use cases, and infrastructure adapters. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMA.md](docs/SCHEMA.md), [docs/GLOSSARY.md](docs/GLOSSARY.md), and [docs/INVARIANTS.md](docs/INVARIANTS.md), and [docs/TESTING.md](docs/TESTING.md).
 
 ```sh
 just check
 just test
 just test-bdd
 just check-boundaries
+just test-property
+just mutants
+just msrv
 just verify
 ```
