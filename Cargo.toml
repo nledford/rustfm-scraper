@@ -50,3 +50,9 @@ proptest = "1.12.0"
 [[test]]
 name = "acceptance"
 harness = false
+
+# jose-jwk 0.1.2's default features pull in rsa 0.9, which has an unpatched
+# Marvin Attack advisory (CVE-2023-49092). ATProto OAuth uses ES256/P-256, so
+# the vendored copy removes the unused RSA feature/dependency.
+[patch.crates-io]
+jose-jwk = { path = "vendor/jose-jwk" }
