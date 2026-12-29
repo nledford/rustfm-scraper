@@ -10,7 +10,7 @@ use sqlx::sqlite::{
     SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous,
 };
 
-use crate::application::ports::ScrobbleStore;
+use crate::application::ports::{ScrobbleStore, StorageKind};
 use crate::domain::{History, Scrobble, time};
 
 /// Migrations shipped in releases before tracking was introduced. Existing
@@ -75,6 +75,10 @@ impl SqliteStore {
 
 #[async_trait(?Send)]
 impl ScrobbleStore for SqliteStore {
+    fn kind(&self) -> StorageKind {
+        StorageKind::Database
+    }
+
     async fn ensure_ready(&self, username: &str) -> Result<()> {
         self.build_database(username).await?;
         if self.path(username).exists() {

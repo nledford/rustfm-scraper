@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use async_trait::async_trait;
 
-use crate::application::ports::ScrobbleStore;
+use crate::application::ports::{ScrobbleStore, StorageKind};
 use crate::config::StorageFormat;
 use crate::domain::{History, Scrobble};
 
@@ -39,6 +39,14 @@ impl Storage {
 
 #[async_trait(?Send)]
 impl ScrobbleStore for Storage {
+    fn kind(&self) -> StorageKind {
+        match self {
+            Self::Csv(store) => store.kind(),
+            Self::Json(store) => store.kind(),
+            Self::Sqlite(store) => store.kind(),
+        }
+    }
+
     async fn ensure_ready(&self, username: &str) -> Result<()> {
         match self {
             Self::Csv(store) => store.ensure_ready(username).await,

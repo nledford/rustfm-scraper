@@ -4,10 +4,10 @@ use std::io::{self, Write};
 use anyhow::Result;
 use clap::Parser;
 
-use rustfm_scraper::app;
-use rustfm_scraper::app::config::ConfigSubCommand;
-use rustfm_scraper::app::{Opts, SubCommand};
 use rustfm_scraper::application::ports::ConfigStore;
+use rustfm_scraper::cli;
+use rustfm_scraper::cli::config::ConfigSubCommand;
+use rustfm_scraper::cli::{Opts, SubCommand};
 use rustfm_scraper::config::FileConfigStore;
 
 fn main() -> Result<()> {
@@ -29,7 +29,7 @@ async fn run() -> Result<()> {
         let mut input = io::stdin().lock();
         let mut output = io::stdout().lock();
         let config =
-            app::config::load_or_initialize_config(&store, &mut input, &mut output, &data_dir)
+            cli::config::load_or_initialize_config(&store, &mut input, &mut output, &data_dir)
                 .await?;
         output.flush()?;
         config
@@ -38,21 +38,25 @@ async fn run() -> Result<()> {
     match opts.subcmd {
         SubCommand::Config(c) => match c.subcmd {
             ConfigSubCommand::Delete(_) => store.delete()?,
-            ConfigSubCommand::Print(p) => app::config::print_config(&config, p.full_config),
+            ConfigSubCommand::Print(p) => {
+                let mut output = io::stdout().lock();
+                cli::config::print_config(&config, p.full_config, &mut output)?;
+                output.flush()?;
+            }
             ConfigSubCommand::Update(_) => {
                 let config = {
                     let mut input = io::stdin().lock();
                     let mut output = io::stdout().lock();
                     let config =
-                        app::config::update_config(&store, config, &mut input, &mut output)?;
+                        cli::config::update_config(&store, config, &mut input, &mut output)?;
                     output.flush()?;
                     config
                 };
-                app::config::ensure_sqlite_database(&config, &data_dir).await?;
+                cli::config::ensure_sqlite_database(&config, &data_dir).await?;
             }
         },
-        SubCommand::Fetch(f) => app::fetch::fetch(f, config, &data_dir).await?,
-        SubCommand::Stats(s) => app::stats::stats(s, config, &data_dir).await?,
+        SubCommand::Fetch(f) => cli::fetch::run(f, config, &data_dir).await?,
+        SubCommand::Stats(s) => cli::stats::run(s, config, &data_dir).await?,
     }
 
     println!("\nDone!");

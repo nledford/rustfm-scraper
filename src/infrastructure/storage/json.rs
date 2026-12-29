@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use async_trait::async_trait;
 
-use crate::application::ports::ScrobbleStore;
+use crate::application::ports::{ScrobbleStore, StorageKind};
 use crate::domain::{History, Scrobble};
 use crate::infrastructure::storage::record::ScrobbleRecord;
 
@@ -39,6 +39,10 @@ impl JsonStore {
 
 #[async_trait(?Send)]
 impl ScrobbleStore for JsonStore {
+    fn kind(&self) -> StorageKind {
+        StorageKind::File
+    }
+
     async fn ensure_ready(&self, _username: &str) -> Result<()> {
         Ok(())
     }
