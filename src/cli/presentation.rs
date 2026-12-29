@@ -1,6 +1,8 @@
 use std::io::{self, Write};
 
-use num_format::{Locale, SystemLocale, ToFormattedString};
+#[cfg(not(target_os = "windows"))]
+use num_format::SystemLocale;
+use num_format::{Locale, ToFormattedString};
 
 use crate::application::ports::{Reporter, StorageKind};
 use crate::domain::{Stats, UserProfile};
@@ -28,11 +30,17 @@ impl<W: Write> ConsoleReporter<W> {
     }
 }
 
+#[cfg(not(target_os = "windows"))]
 fn system_locale() -> Locale {
     SystemLocale::default()
         .ok()
         .map(|system_locale| locale_from_name(system_locale.name()))
         .unwrap_or(Locale::en)
+}
+
+#[cfg(target_os = "windows")]
+fn system_locale() -> Locale {
+    Locale::en
 }
 
 fn locale_from_name(name: &str) -> Locale {

@@ -22,7 +22,6 @@ http = "1.4.0"
 httpdate = "1.0.3"
 jacquard = { version = "0.12.2", default-features = false, features = ["dns", "loopback"] }
 jiff = "1.1.1"
-num-format = { version = "0.4.4", features = [ "with-system-locale" ] }
 reqwest = { version = "0.13.6", features = [ "json" ] }
 serde = { version = "1.0.230", features = [ "derive" ] }
 serde_json = "1.0.157"
@@ -38,6 +37,10 @@ keyring = { version = "3.6.3", default-features = false, features = ["apple-nati
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+num-format = "0.4.4"
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+num-format = { version = "0.4.4", features = [ "with-system-locale" ] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
