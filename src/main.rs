@@ -35,6 +35,13 @@ fn main() -> Result<()> {
 
 async fn run() -> Result<()> {
     let opts = Opts::parse();
+    if let SubCommand::Update(options) = opts.subcmd {
+        println!(
+            "{}",
+            rustfm_scraper::infrastructure::update::run(options.check, options.yes)?
+        );
+        return Ok(());
+    }
     let config_store = FileConfigStore::default_path()?;
     let data_dir = data_dir()?;
 
@@ -115,6 +122,9 @@ async fn run() -> Result<()> {
                 .await;
             storage.close().await?;
             result?;
+        }
+        SubCommand::Update(_) => {
+            unreachable!("update subcommand handled before config initialization")
         }
         SubCommand::Stats(_) => {
             let storage = Storage::new(config.storage_format, &data_dir);

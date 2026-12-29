@@ -23,6 +23,8 @@ pub enum SubCommand {
     Export(Export),
     Fetch(Fetch),
     Stats(Stats),
+    /// Check for or install a newer release from GitHub Releases
+    Update(UpdateOptions),
 }
 
 /// Provides commands for interacting with the application's configuration file
@@ -58,3 +60,14 @@ pub struct Fetch {
 /// A subcommand for calculating stats from the saved history
 #[derive(clap::Args)]
 pub struct Stats {}
+
+/// Options for the self-update command.
+#[derive(clap::Args)]
+pub struct UpdateOptions {
+    /// Only report whether a newer release is available
+    #[arg(long)]
+    pub check: bool,
+    /// Install without the interactive confirmation prompt
+    #[arg(long, short)]
+    pub yes: bool,
+}

@@ -28,6 +28,8 @@ rustfm-scraper stats
 rustfm-scraper config update
 rustfm-scraper export koito
 rustfm-scraper export teal --did did:plc:example --yes
+rustfm-scraper update --check
+rustfm-scraper update
 ```
 
 The data directory contains `rustfm-scraper.db` (normalized single-account SQLite schema) or `rustfm-scraper.csv`/`rustfm-scraper.json` (versioned export schema 1). Outbound export to Koito and teal.fm uses the SQLite history and is documented in [docs/EXPORT.md](docs/EXPORT.md). teal.fm uses browser OAuth with OS keyring storage by default, with `RUSTFM_TEAL_ACCESS_TOKEN` preserved for automation. `RUSTFM_TIMEZONE` overrides the timezone used for statistics; local dates are derived from stored UTC instants.
@@ -46,6 +48,17 @@ The source code in this repository is dual-licensed under either of:
 You may choose either license for your use. Contributions are accepted under the same dual-license terms unless explicitly stated otherwise.
 
 The MIT and Apache-2.0 licenses cover this project's source code only. Last.fm data, API responses, listening history, and the Last.fm name or trademark are not covered by these licenses and remain subject to [Last.fm's terms](https://www.last.fm/api/tos).
+
+## Updates
+
+Installed binaries can check GitHub Releases and self-update in place:
+
+```sh
+rustfm-scraper update --check
+rustfm-scraper update
+```
+
+The updater selects the release archive for the current target, verifies the GitHub asset digest and the release `SHA256SUMS`, and replaces the running binary. Use `--yes` for non-interactive updates. Container and package-manager installs should be updated through their normal channels.
 
 ## Releases
 
