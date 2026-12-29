@@ -1,4 +1,4 @@
-use crate::models::user::User;
+use crate::domain::UserProfile;
 
 pub mod profile;
 pub mod recently_played;
@@ -6,7 +6,7 @@ pub mod recently_played;
 const PARALLEL_REQUESTS: usize = 50;
 
 fn build_request_url(
-    user: &User,
+    user: &UserProfile,
     api_key: &str,
     page: i32,
     limit: i32,

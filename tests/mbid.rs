@@ -1,10 +1,10 @@
-use chrono::{Local, TimeZone};
 use serde::Serialize;
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqliteConnectOptions;
 
 use rustfm_scraper::data::db;
-use rustfm_scraper::models::saved_scrobbles::{SavedScrobble, SavedScrobbles};
+use rustfm_scraper::data::record::ScrobbleRecord;
+use rustfm_scraper::domain::{History, Scrobble};
 
 #[derive(Serialize)]
 struct OldSavedScrobble<'a> {
@@ -12,18 +12,18 @@ struct OldSavedScrobble<'a> {
     artist: &'a str,
     album: &'a str,
     loved: bool,
-    datetime_local: chrono::DateTime<Local>,
+    datetime_local: &'a str,
     timestamp_utc: i64,
 }
 
-fn sample() -> SavedScrobble {
-    SavedScrobble {
+fn sample() -> Scrobble {
+    Scrobble {
         title: "Track".into(),
         artist: "Artist".into(),
         album: "Album".into(),
         loved: true,
-        datetime_local: Local.with_ymd_and_hms(2021, 1, 1, 0, 0, 0).unwrap(),
         timestamp_utc: 1_609_459_200,
+        local_date: jiff::civil::date(2021, 1, 1),
         mbid: Some("mbid-123".into()),
     }
 }
@@ -31,40 +31,45 @@ fn sample() -> SavedScrobble {
 #[test]
 fn saved_scrobble_backward_compatible_and_roundtrips() {
     let scrobble = sample();
+    let record = ScrobbleRecord::from_scrobble(&scrobble).unwrap();
 
     // Old JSON without mbid.
-    let mut value = serde_json::to_value(&scrobble).unwrap();
+    let mut value = serde_json::to_value(&record).unwrap();
     value.as_object_mut().unwrap().remove("mbid");
-    let old: SavedScrobble = serde_json::from_value(value).unwrap();
+    let old_record: ScrobbleRecord = serde_json::from_value(value).unwrap();
+    let old = old_record.into_scrobble().unwrap();
     assert!(old.mbid.is_none());
 
     // New JSON with mbid.
-    let json = serde_json::to_string(&scrobble).unwrap();
-    let new: SavedScrobble = serde_json::from_str(&json).unwrap();
+    let json = serde_json::to_string(&record).unwrap();
+    let new_record: ScrobbleRecord = serde_json::from_str(&json).unwrap();
+    let new = new_record.into_scrobble().unwrap();
     assert_eq!(new.mbid.as_deref(), Some("mbid-123"));
 
     // Old CSV without mbid.
     let old = OldSavedScrobble {
-        title: &scrobble.title,
-        artist: &scrobble.artist,
-        album: &scrobble.album,
-        loved: scrobble.loved,
-        datetime_local: scrobble.datetime_local,
-        timestamp_utc: scrobble.timestamp_utc,
+        title: &record.title,
+        artist: &record.artist,
+        album: &record.album,
+        loved: record.loved,
+        datetime_local: &record.datetime_local,
+        timestamp_utc: record.timestamp_utc,
     };
     let mut writer = csv::Writer::from_writer(vec![]);
     writer.serialize(&old).unwrap();
     let data = String::from_utf8(writer.into_inner().unwrap()).unwrap();
     let mut reader = csv::Reader::from_reader(data.as_bytes());
-    let parsed: SavedScrobble = reader.deserialize().next().unwrap().unwrap();
+    let parsed_record: ScrobbleRecord = reader.deserialize().next().unwrap().unwrap();
+    let parsed = parsed_record.into_scrobble().unwrap();
     assert!(parsed.mbid.is_none());
 
     // New CSV with mbid.
     let mut writer = csv::Writer::from_writer(vec![]);
-    writer.serialize(&scrobble).unwrap();
+    writer.serialize(&record).unwrap();
     let data = String::from_utf8(writer.into_inner().unwrap()).unwrap();
     let mut reader = csv::Reader::from_reader(data.as_bytes());
-    let parsed: SavedScrobble = reader.deserialize().next().unwrap().unwrap();
+    let parsed_record: ScrobbleRecord = reader.deserialize().next().unwrap().unwrap();
+    let parsed = parsed_record.into_scrobble().unwrap();
     assert_eq!(parsed.mbid.as_deref(), Some("mbid-123"));
 }
 
@@ -106,8 +111,8 @@ async fn sqlite_migration_preserves_rows_and_stores_mbid() {
         .unwrap();
     assert_eq!(count, 1);
 
-    let scrobbles = SavedScrobbles::new(vec![sample()]);
-    assert_eq!(db::insert_scrobbles(&scrobbles, &pool).await.unwrap(), 1);
+    let history = History::new(vec![sample()]);
+    assert_eq!(db::insert_scrobbles(&history, &pool).await.unwrap(), 1);
 
     let rows: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT track, mbid FROM scrobbles ORDER BY timestamp_utc")

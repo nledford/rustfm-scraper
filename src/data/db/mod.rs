@@ -5,7 +5,7 @@ use anyhow::Result;
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 
-use crate::models::saved_scrobbles::SavedScrobbles;
+use crate::domain::History;
 
 const FIRST_MIGRATION: &str = include_str!("../../../migrations/20210603134630_scrobbles.sql");
 const SECOND_MIGRATION: &str =
@@ -75,11 +75,11 @@ pub async fn get_sqlite_pool(username: &str) -> Result<SqlitePool> {
     Ok(pool)
 }
 
-pub async fn insert_scrobbles(scrobbles: &SavedScrobbles, pool: &SqlitePool) -> Result<i32> {
+pub async fn insert_scrobbles(scrobbles: &History, pool: &SqlitePool) -> Result<i32> {
     let mut tx = pool.begin().await?;
     let mut count = 0;
 
-    for scrobble in scrobbles.get_saved_scrobbles() {
+    for scrobble in scrobbles {
         sqlx::query(
             r#"
             INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc, mbid)
