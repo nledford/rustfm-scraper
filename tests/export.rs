@@ -68,6 +68,32 @@ fn scrobble(timestamp_utc: i64, title: &str, album: Option<&str>, mbid: Option<&
     .unwrap()
 }
 
+fn scrobble_with_mbids(
+    timestamp_utc: i64,
+    title: &str,
+    artist_mbid: Option<&str>,
+    track_mbid: Option<&str>,
+    fetched_at: i64,
+) -> Scrobble {
+    Scrobble::new(ScrobbleSeed {
+        title: title.into(),
+        artist: "Artist".into(),
+        album: Some("Album".into()),
+        track_mbid: track_mbid.map(str::to_string),
+        artist_mbid: artist_mbid.map(str::to_string),
+        album_mbid: None,
+        track_url: None,
+        artist_url: None,
+        album_url: None,
+        loved: None,
+        loved_observed_at: None,
+        timestamp_utc,
+        source: "lastfm".into(),
+        fetched_at_utc: fetched_at,
+    })
+    .unwrap()
+}
+
 async fn seed(store: &SqliteStore, scrobbles: Vec<Scrobble>) {
     ScrobbleStore::ensure_ready(store).await.unwrap();
     store
@@ -500,4 +526,87 @@ async fn koito_api_errors_redact_api_key() {
         "expected redaction marker: {message}"
     );
     server.await.unwrap();
+}
+
+#[tokio::test]
+async fn catalog_merge_preserves_sent_export_ledger_state() {
+    use rustfm_scraper::application::ports::{ExportLedger, ExportRunStart};
+
+    let dir = TempDir::new();
+    let store = SqliteStore::new(&dir.path);
+    ScrobbleStore::ensure_ready(&store).await.unwrap();
+    let artist_mbid = "11111111-1111-1111-1111-111111111111";
+    let track_mbid = "22222222-2222-2222-2222-222222222222";
+
+    store
+        .append(
+            &[scrobble_with_mbids(
+                100,
+                "Track",
+                Some(artist_mbid),
+                None,
+                10,
+            )],
+            None,
+        )
+        .await
+        .unwrap();
+    store
+        .append(&[scrobble_with_mbids(100, "Track", None, None, 20)], None)
+        .await
+        .unwrap();
+
+    let ledger: &dyn ExportLedger = &store;
+    let run_id = ledger
+        .begin_run(&ExportRunStart {
+            destination: "test".into(),
+            destination_account: "account".into(),
+            mode: "full".into(),
+            from: None,
+            to: None,
+            started_at: 1,
+            app_version: None,
+        })
+        .await
+        .unwrap();
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM scrobbles ORDER BY id")
+        .fetch_all(&store.pool().await.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(ids.len(), 2);
+    for id in ids {
+        ledger
+            .record_sent(run_id, "test", "account", id, None, 2)
+            .await
+            .unwrap();
+    }
+
+    store
+        .append(
+            &[scrobble_with_mbids(
+                300,
+                "Track",
+                Some(artist_mbid),
+                Some(track_mbid),
+                30,
+            )],
+            None,
+        )
+        .await
+        .unwrap();
+
+    let pool = store.pool().await.unwrap();
+    let surviving: (i64,) = sqlx::query_as("SELECT id FROM scrobbles WHERE scrobbled_at = 100")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let completed = ledger
+        .completed_source_ids("test", "account")
+        .await
+        .unwrap();
+    assert!(
+        completed.contains(&surviving.0),
+        "surviving scrobble {} lost its sent export state; completed={completed:?}",
+        surviving.0
+    );
 }
