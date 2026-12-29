@@ -1,4 +1,4 @@
-//! Represents data retrieved from the Last.fm API and stored locally in files
+//! Wire DTOs for the Last.fm API.
 
 use serde::Deserialize;
 

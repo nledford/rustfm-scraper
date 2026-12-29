@@ -1,3 +1,4 @@
+use anyhow::{Context, Result};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -67,7 +68,7 @@ pub struct Track {
     pub date: Option<Date>,
     pub name: String,
     pub mbid: String,
-    loved: String,
+    pub loved: String,
 }
 
 impl PartialEq for Track {
@@ -92,8 +93,8 @@ impl Track {
         }
     }
 
-    pub fn date(&self) -> Date {
-        self.date.clone().unwrap()
+    pub fn date(&self) -> Option<&Date> {
+        self.date.as_ref()
     }
 }
 
@@ -125,7 +126,9 @@ pub struct Date {
 }
 
 impl Date {
-    pub fn time_stamp(&self) -> i64 {
-        self.uts.parse().unwrap()
+    pub fn time_stamp(&self) -> Result<i64> {
+        self.uts
+            .parse()
+            .context("Last.fm returned an invalid scrobble timestamp")
     }
 }

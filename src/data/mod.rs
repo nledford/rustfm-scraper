@@ -10,8 +10,6 @@ pub mod db;
 mod json;
 pub mod record;
 
-pub use record::scrobble_from_track;
-
 const VALID_EXTENSIONS: [&str; 2] = ["csv", "json"];
 
 fn validate_extension(extension: &str) -> Result<()> {
