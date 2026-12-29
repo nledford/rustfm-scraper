@@ -1,10 +1,25 @@
 # syntax=docker/dockerfile:1
-FROM rust:1.101-bookworm AS builder
+FROM lukemathwalker/cargo-chef:latest-rust-1.101-bookworm AS chef
 WORKDIR /app
+
+FROM chef AS planner
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY migrations ./migrations
 COPY tests/acceptance.rs ./tests/acceptance.rs
+COPY vendor ./vendor
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+COPY tests/acceptance.rs ./tests/acceptance.rs
+COPY vendor ./vendor
+RUN cargo chef cook --locked --release --recipe-path recipe.json
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+COPY migrations ./migrations
+COPY tests/acceptance.rs ./tests/acceptance.rs
+COPY vendor ./vendor
 RUN cargo build --locked --release
 
 FROM debian:bookworm-slim
