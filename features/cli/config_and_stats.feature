@@ -16,6 +16,12 @@ Feature: Inspect configuration and calculate statistics
     Then the command succeeds
     And the output contains "Current Last.fm API key: secret-key"
 
+  Scenario: Delete the saved configuration
+    Given a saved configuration for "tester" using CSV with API key "secret-key"
+    When the owner runs "config delete"
+    Then the command succeeds
+    And the saved configuration file does not exist
+
   Scenario: Report a missing saved file for statistics
     Given a saved configuration for "tester" using JSON with API key "secret-key"
     When the owner runs "stats"

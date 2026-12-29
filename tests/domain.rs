@@ -40,6 +40,19 @@ fn history_append_merges_and_deduplicates() {
 }
 
 #[test]
+fn stats_same_day_are_finite() {
+    let history = History::new(vec![scrobble(1_609_502_400, 1), scrobble(1_609_506_000, 1)]);
+
+    let stats = Stats::new(history.as_slice());
+
+    assert!(stats.average_tracks_per_day.is_finite());
+    assert!(stats.average_tracks_per_week.is_finite());
+    assert!(stats.average_tracks_per_month.is_finite());
+    assert!(stats.average_tracks_per_year.is_finite());
+    assert_eq!(stats.best_month, ("January-2021".to_string(), 2));
+}
+
+#[test]
 fn stats_use_local_dates_and_month_labels() {
     let history = History::new(vec![
         scrobble(1_609_502_400, 1),
