@@ -13,7 +13,7 @@
     "recordingMbId": "mbid:44444444-4444-4444-4444-444444444444",
     "releaseMbId": "mbid:22222222-2222-2222-2222-222222222222",
     "releaseName": "Album",
-    "submissionClientAgent": "rustfm-scraper/1.0.4",
+    "submissionClientAgent": "rustfm-scraper/1.0.0",
     "trackName": "Second"
   },
   "repo": "did:plc:test",

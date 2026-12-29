@@ -39,7 +39,8 @@ Several agents may share the checkout:
 | `cargo clippy --all-targets -- -D warnings` | Lint every target; warnings are errors |
 | `cargo test --locked` | Run the locked test suite (includes BDD/architecture) |
 | `just test-property` | Run bounded property-based tests |
-| `just mutants` | Run scoped mutation testing (`.cargo/mutants.toml`) |
+| `just mutants` | Run mutation testing on local changed code |
+| `just mutants-full` | Run the full scoped mutation suite (nightly on GitHub) |
 | `just msrv` | Check compilation with the declared Rust 1.94 MSRV |
 | `cargo build --release` | Build the release binary |
 | `cargo run -- <command>` | Run locally, for example `cargo run -- fetch` |
@@ -67,6 +68,7 @@ Run the CLI against a temporary working directory and temporary config directory
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | Ubiquitous language for code, scenarios, and docs |
 | [docs/INVARIANTS.md](docs/INVARIANTS.md) | Non-negotiable rules and the tests that prove them |
 | [docs/TESTING.md](docs/TESTING.md) | Testing layers, CI tiers, fixtures, property/mutation guidance |
+| [docs/RELEASING.md](docs/RELEASING.md) | SemVer policy, release-plz, release workflow, artifacts, rollback |
 | [docs/SCHEMA.md](docs/SCHEMA.md) | Target fresh single-user SQLite schema, identity policy, and migration plan |
 | [docs/EXPORT.md](docs/EXPORT.md) | Outbound destination formats, ledger, credentials, and limits |
 | [migrations/](migrations/) | Fresh SQLite schema migration |

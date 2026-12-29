@@ -44,9 +44,13 @@ You may choose either license for your use. Contributions are accepted under the
 
 The MIT and Apache-2.0 licenses cover this project's source code only. Last.fm data, API responses, listening history, and the Last.fm name or trademark are not covered by these licenses and remain subject to [Last.fm's terms](https://www.last.fm/api/tos).
 
+## Releases
+
+Release versions follow [SemVer 2.0.0](https://semver.org/) and are automated with [release-plz](https://release-plz.dev/). See [docs/RELEASING.md](docs/RELEASING.md) for versioning rules, release-plz setup, binary/package artifacts, GHCR container images, verification, and rollback/yank procedures.
+
 ## Development
 
-The project uses `just` for local commands and follows a hexagonal architecture with pure domain, application use cases, and infrastructure adapters. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMA.md](docs/SCHEMA.md), [docs/GLOSSARY.md](docs/GLOSSARY.md), and [docs/INVARIANTS.md](docs/INVARIANTS.md), and [docs/TESTING.md](docs/TESTING.md).
+The project uses `just` for local commands and follows a hexagonal architecture with pure domain, application use cases, and infrastructure adapters. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMA.md](docs/SCHEMA.md), [docs/GLOSSARY.md](docs/GLOSSARY.md), and [docs/INVARIANTS.md](docs/INVARIANTS.md), and [docs/TESTING.md](docs/TESTING.md), and [docs/RELEASING.md](docs/RELEASING.md).
 
 ```sh
 just check
