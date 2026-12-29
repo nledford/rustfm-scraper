@@ -19,6 +19,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,12 +27,21 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Run release-plz release
+        id: release
         uses: release-plz/action@657f8e1af14ddd2a742c9aa156dcf4074329f273 # v0.5
         with:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      - name: Trigger release artifact workflow
+        if: steps.release.outputs.releases_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "v${VERSION}"
 
   release-plz-pr:
     name: Release-plz PR
