@@ -1,15 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use jiff::Timestamp;
-use jiff::tz::TimeZone;
-
 use rustfm_scraper::application::config::StorageFormat;
-use rustfm_scraper::application::ports::ScrobbleStore;
-use rustfm_scraper::domain::{History, Scrobble};
+use rustfm_scraper::application::ports::{AppendResult, ScrobbleStore};
+use rustfm_scraper::domain::{History, Scrobble, ScrobbleSeed};
 use rustfm_scraper::infrastructure::storage::{CsvStore, JsonStore, SqliteStore, Storage};
 
 static NEXT_DIR: AtomicUsize = AtomicUsize::new(0);
+const FETCHED_AT: i64 = 1_700_000_000;
+const SECOND_MBID: &str = "22222222-2222-2222-2222-222222222222";
 
 struct TempDir {
     path: PathBuf,
@@ -34,85 +33,88 @@ impl Drop for TempDir {
 }
 
 fn scrobble(timestamp_utc: i64, title: &str, mbid: Option<&str>) -> Scrobble {
-    let local_date = Timestamp::from_second(timestamp_utc)
-        .unwrap()
-        .to_zoned_datetime(TimeZone::system())
-        .date();
-    Scrobble {
+    Scrobble::new(ScrobbleSeed {
         title: title.into(),
         artist: "Artist".into(),
-        album: "Album".into(),
-        loved: false,
+        album: Some("Album".into()),
+        track_mbid: mbid.map(str::to_string),
+        artist_mbid: None,
+        album_mbid: None,
+        track_url: None,
+        artist_url: None,
+        album_url: None,
+        loved: Some(false),
+        loved_observed_at: Some(FETCHED_AT),
         timestamp_utc,
-        local_date,
-        mbid: mbid.map(str::to_string),
-    }
+        source: "lastfm".into(),
+        fetched_at_utc: FETCHED_AT,
+    })
+    .unwrap()
 }
 
-async fn assert_store_contract(
-    store: &impl ScrobbleStore,
-    dir: &Path,
-    username: &str,
-    extension: &str,
-) {
-    store.ensure_ready(username).await.unwrap();
-    assert!(store.load(username).await.unwrap().is_none());
-    assert_eq!(store.most_recent(username).await.unwrap(), None);
+fn storage_file(dir: &Path, extension: &str) -> PathBuf {
+    dir.join(format!("rustfm-scraper.{extension}"))
+}
+
+async fn assert_store_contract(store: &impl ScrobbleStore, dir: &Path, extension: &str) {
+    store.ensure_ready().await.unwrap();
+    assert!(store.load().await.unwrap().is_none());
+    assert_eq!(store.most_recent().await.unwrap(), None);
 
     let history = History::new(vec![
         scrobble(100, "First", None),
-        scrobble(200, "Second", Some("mbid-2")),
+        scrobble(200, "Second", Some(SECOND_MBID)),
     ]);
-    assert_eq!(store.save(username, &history).await.unwrap(), 2);
-    assert!(dir.join(format!("{username}.{extension}")).exists());
+    assert_eq!(store.save(&history, None).await.unwrap(), 2);
+    assert!(storage_file(dir, extension).exists());
 
-    let loaded = store.load(username).await.unwrap().unwrap();
+    let loaded = store.load().await.unwrap().unwrap();
     assert_eq!(loaded.len(), 2);
-    assert_eq!(loaded.as_slice()[0].title, "Second");
-    assert_eq!(loaded.as_slice()[0].mbid.as_deref(), Some("mbid-2"));
-    assert_eq!(store.most_recent(username).await.unwrap(), Some(200));
+    assert_eq!(loaded.as_slice()[0].title(), "Second");
+    assert_eq!(loaded.as_slice()[0].track_mbid(), Some(SECOND_MBID));
+    assert_eq!(loaded.as_slice()[1].title(), "First");
+    assert_eq!(loaded.as_slice()[1].track_mbid(), None);
+    assert_eq!(store.most_recent().await.unwrap(), Some(200));
 
-    let mut existing = loaded;
-    let total = store
+    let append_result = store
         .append(
-            username,
-            &mut existing,
             &[
-                scrobble(200, "Second", Some("mbid-2")),
+                scrobble(200, "Second", Some(SECOND_MBID)),
                 scrobble(300, "Third", None),
             ],
+            None,
         )
         .await
         .unwrap();
-    assert_eq!(total, 3);
-    let reloaded = store.load(username).await.unwrap().unwrap();
+    assert_eq!(append_result, AppendResult { added: 1, total: 3 });
+    let reloaded = store.load().await.unwrap().unwrap();
     assert_eq!(reloaded.len(), 3);
-    assert_eq!(reloaded.as_slice()[0].title, "Third");
-    assert_eq!(store.most_recent(username).await.unwrap(), Some(300));
+    assert_eq!(reloaded.as_slice()[0].title(), "Third");
+    assert_eq!(store.most_recent().await.unwrap(), Some(300));
 
     let replacement = History::new(vec![scrobble(400, "Only", None)]);
-    assert_eq!(store.save(username, &replacement).await.unwrap(), 1);
-    let replaced = store.load(username).await.unwrap().unwrap();
+    assert_eq!(store.save(&replacement, None).await.unwrap(), 1);
+    let replaced = store.load().await.unwrap().unwrap();
     assert_eq!(replaced.len(), 1);
-    assert_eq!(replaced.as_slice()[0].title, "Only");
+    assert_eq!(replaced.as_slice()[0].title(), "Only");
 }
 
 #[tokio::test]
 async fn csv_store_satisfies_contract() {
     let dir = TempDir::new();
-    assert_store_contract(&CsvStore::new(&dir.path), &dir.path, "csvuser", "csv").await;
+    assert_store_contract(&CsvStore::new(&dir.path), &dir.path, "csv").await;
 }
 
 #[tokio::test]
 async fn json_store_satisfies_contract() {
     let dir = TempDir::new();
-    assert_store_contract(&JsonStore::new(&dir.path), &dir.path, "jsonuser", "json").await;
+    assert_store_contract(&JsonStore::new(&dir.path), &dir.path, "json").await;
 }
 
 #[tokio::test]
 async fn sqlite_store_satisfies_contract() {
     let dir = TempDir::new();
-    assert_store_contract(&SqliteStore::new(&dir.path), &dir.path, "dbuser", "db").await;
+    assert_store_contract(&SqliteStore::new(&dir.path), &dir.path, "db").await;
 }
 
 #[tokio::test]
@@ -126,8 +128,8 @@ async fn factory_selects_backend_from_storage_format() {
         (StorageFormat::Sqlite, "db"),
     ] {
         let store = Storage::new(format, &dir.path);
-        store.save("factory", &history).await.unwrap();
-        assert!(dir.path.join(format!("factory.{extension}")).exists());
-        assert_eq!(store.load("factory").await.unwrap().unwrap().len(), 1);
+        store.save(&history, None).await.unwrap();
+        assert!(storage_file(&dir.path, extension).exists());
+        assert_eq!(store.load().await.unwrap().unwrap().len(), 1);
     }
 }

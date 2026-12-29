@@ -30,14 +30,14 @@ Feature: Inspect configuration and calculate statistics
 
   Scenario: Calculate statistics from a saved JSON file
     Given a saved configuration for "tester" using JSON with API key "secret-key"
-    And a saved scrobbles file "tester.json" with 2 scrobbles in January 2021
+    And a saved scrobbles file "rustfm-scraper.json" with 2 scrobbles in January 2021
     When the owner runs "stats"
     Then the command succeeds
     And the output contains "Best Month: January-2021 (2 scrobbles)"
 
-  Scenario: Calculate statistics from an older CSV file without an MBID
+  Scenario: Calculate statistics from a saved CSV file
     Given a saved configuration for "tester" using CSV with API key "secret-key"
-    And an older CSV scrobbles file "tester.csv" with 2 scrobbles in January 2021
+    And a saved CSV scrobbles file "rustfm-scraper.csv" with 2 scrobbles in January 2021
     When the owner runs "stats"
     Then the command succeeds
     And the output contains "Best Month: January-2021 (2 scrobbles)"

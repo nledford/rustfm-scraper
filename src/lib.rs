@@ -9,12 +9,12 @@
 //!
 //! # Example usage
 //!
-//! To download the entire listening history of the [LAST.HQ](https://www.last.fm/user/LAST.HQ) profile,
+//! To download the configured account's listening history,
 //! use the `fetch` command. This will call the `user.getRecentTracks` endpoint using the default values
 //! for each parameter.
 //!
 //! ```shell
-//! rustfm-scraper fetch LAST.HQ
+//! rustfm-scraper fetch
 //! ```
 //!
 

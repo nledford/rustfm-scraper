@@ -11,79 +11,77 @@ pub struct RecentTracksResponse {
 pub struct RecentTracks {
     #[serde(rename = "@attr")]
     pub attr: Attr,
-    #[serde(rename = "track")]
+    #[serde(rename = "track", default)]
     pub tracks: Vec<Track>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Default)]
 pub struct Attr {
+    #[serde(default)]
     page: String,
-    #[serde(rename = "perPage")]
+    #[serde(rename = "perPage", default)]
     per_page: String,
-    #[serde(rename = "user")]
+    #[serde(rename = "user", default)]
     _user: String,
+    #[serde(default)]
     total: String,
-    #[serde(rename = "totalPages")]
+    #[serde(rename = "totalPages", default)]
     total_pages: String,
 }
 
 impl Attr {
-    pub fn page(&self) -> i32 {
-        self.page.parse().unwrap_or(0)
+    pub fn page(&self) -> Result<i32> {
+        parse_i32(&self.page, "page").map(|value| value.max(0))
     }
 
-    pub fn per_page(&self) -> i32 {
-        self.per_page.parse().unwrap_or(0)
+    pub fn per_page(&self) -> Result<i32> {
+        parse_i32(&self.per_page, "perPage").map(|value| value.clamp(0, 200))
     }
 
-    pub fn total_tracks(&self) -> i32 {
-        self.total.parse().unwrap_or(0)
+    pub fn total_tracks(&self) -> Result<i64> {
+        self.total
+            .parse()
+            .context("Last.fm returned an invalid total track count")
     }
 
-    pub fn total_pages(&self) -> i32 {
-        self.total_pages.parse().unwrap_or(0)
+    pub fn total_pages(&self) -> Result<i32> {
+        parse_i32(&self.total_pages, "totalPages").map(|value| value.max(0))
     }
+}
 
-    pub fn last_page(&self) -> bool {
-        self.page() == self.total_pages()
-    }
-
-    pub fn single_page(&self) -> bool {
-        self.total_pages() == 1
-    }
-
-    pub fn single_track(&self) -> bool {
-        self.total_tracks() == 1
-    }
+fn parse_i32(value: &str, field: &str) -> Result<i32> {
+    value
+        .parse()
+        .with_context(|| format!("Last.fm returned an invalid {field} value"))
 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Track {
-    #[serde(rename = "@attr")]
+    #[serde(rename = "@attr", default)]
     pub attr: Option<TrackAttr>,
+    #[serde(default)]
     pub artist: Artist,
+    #[serde(default)]
     pub album: Album,
-    // Skip `image`
-    pub streamable: String,
+    #[serde(default)]
     pub date: Option<Date>,
     pub name: String,
+    #[serde(default)]
     pub mbid: String,
-    pub loved: String,
-}
-
-impl PartialEq for Track {
-    fn eq(&self, other: &Self) -> bool {
-        self.combined_title().eq(&other.combined_title())
-    }
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub loved: Option<String>,
 }
 
 impl Track {
-    pub fn combined_title(&self) -> String {
-        format!("{} - {} - {}", self.name, self.artist.name, self.album.text)
-    }
-
-    pub fn loved(&self) -> bool {
-        self.loved == "1"
+    pub fn loved(&self) -> Result<Option<bool>> {
+        match self.loved.as_deref().map(str::trim) {
+            None | Some("") => Ok(None),
+            Some("1") => Ok(Some(true)),
+            Some("0") => Ok(Some(false)),
+            Some(other) => anyhow::bail!("Last.fm returned an invalid loved value `{other}`"),
+        }
     }
 
     pub fn now_playing(&self) -> bool {
@@ -98,30 +96,34 @@ impl Track {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Default)]
 pub struct TrackAttr {
-    #[serde(rename = "nowplaying")]
+    #[serde(rename = "nowplaying", default)]
     now_playing: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Default)]
 pub struct Artist {
-    pub url: String,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
     pub mbid: String,
+    #[serde(default)]
     pub name: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Default)]
 pub struct Album {
+    #[serde(default)]
     pub mbid: String,
-    #[serde(rename = "#text")]
+    #[serde(rename = "#text", default)]
     pub text: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Date {
     uts: String,
-    #[serde(rename = "#text")]
+    #[serde(rename = "#text", default)]
     _text: String,
 }
 

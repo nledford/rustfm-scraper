@@ -1,6 +1,7 @@
 //! File and SQLite adapters implementing [`ScrobbleStore`].
 
 pub mod csv;
+pub(crate) mod fs;
 pub mod json;
 pub mod record;
 pub mod sqlite;
@@ -11,8 +12,10 @@ use anyhow::Result;
 use async_trait::async_trait;
 
 use crate::application::config::StorageFormat;
-use crate::application::ports::{ScrobbleStore, StorageKind};
-use crate::domain::{History, Scrobble};
+use crate::application::ports::{
+    AppendResult, FetchRunFinish, FetchRunStart, ScrobbleStore, StorageKind,
+};
+use crate::domain::{History, Scrobble, UserProfile};
 
 pub use csv::CsvStore;
 pub use json::JsonStore;
@@ -35,6 +38,13 @@ impl Storage {
             StorageFormat::Sqlite => Self::Sqlite(SqliteStore::new(data_dir)),
         }
     }
+
+    pub async fn close(&self) -> Result<()> {
+        if let Self::Sqlite(store) = self {
+            store.close().await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait(?Send)]
@@ -47,48 +57,71 @@ impl ScrobbleStore for Storage {
         }
     }
 
-    async fn ensure_ready(&self, username: &str) -> Result<()> {
+    async fn ensure_ready(&self) -> Result<()> {
         match self {
-            Self::Csv(store) => store.ensure_ready(username).await,
-            Self::Json(store) => store.ensure_ready(username).await,
-            Self::Sqlite(store) => store.ensure_ready(username).await,
+            Self::Csv(store) => store.ensure_ready().await,
+            Self::Json(store) => store.ensure_ready().await,
+            Self::Sqlite(store) => store.ensure_ready().await,
         }
     }
 
-    async fn load(&self, username: &str) -> Result<Option<History>> {
+    async fn reconcile_profile(&self, profile: &UserProfile, observed_at: i64) -> Result<()> {
         match self {
-            Self::Csv(store) => store.load(username).await,
-            Self::Json(store) => store.load(username).await,
-            Self::Sqlite(store) => store.load(username).await,
+            Self::Csv(store) => store.reconcile_profile(profile, observed_at).await,
+            Self::Json(store) => store.reconcile_profile(profile, observed_at).await,
+            Self::Sqlite(store) => store.reconcile_profile(profile, observed_at).await,
         }
     }
 
-    async fn save(&self, username: &str, history: &History) -> Result<i32> {
+    async fn load(&self) -> Result<Option<History>> {
         match self {
-            Self::Csv(store) => store.save(username, history).await,
-            Self::Json(store) => store.save(username, history).await,
-            Self::Sqlite(store) => store.save(username, history).await,
+            Self::Csv(store) => store.load().await,
+            Self::Json(store) => store.load().await,
+            Self::Sqlite(store) => store.load().await,
+        }
+    }
+
+    async fn save(&self, history: &History, fetch_id: Option<i64>) -> Result<i32> {
+        match self {
+            Self::Csv(store) => store.save(history, fetch_id).await,
+            Self::Json(store) => store.save(history, fetch_id).await,
+            Self::Sqlite(store) => store.save(history, fetch_id).await,
         }
     }
 
     async fn append(
         &self,
-        username: &str,
-        history: &mut History,
         new_scrobbles: &[Scrobble],
-    ) -> Result<i32> {
+        fetch_id: Option<i64>,
+    ) -> Result<AppendResult> {
         match self {
-            Self::Csv(store) => store.append(username, history, new_scrobbles).await,
-            Self::Json(store) => store.append(username, history, new_scrobbles).await,
-            Self::Sqlite(store) => store.append(username, history, new_scrobbles).await,
+            Self::Csv(store) => store.append(new_scrobbles, fetch_id).await,
+            Self::Json(store) => store.append(new_scrobbles, fetch_id).await,
+            Self::Sqlite(store) => store.append(new_scrobbles, fetch_id).await,
         }
     }
 
-    async fn most_recent(&self, username: &str) -> Result<Option<i64>> {
+    async fn most_recent(&self) -> Result<Option<i64>> {
         match self {
-            Self::Csv(store) => store.most_recent(username).await,
-            Self::Json(store) => store.most_recent(username).await,
-            Self::Sqlite(store) => store.most_recent(username).await,
+            Self::Csv(store) => store.most_recent().await,
+            Self::Json(store) => store.most_recent().await,
+            Self::Sqlite(store) => store.most_recent().await,
+        }
+    }
+
+    async fn begin_fetch_run(&self, start: &FetchRunStart) -> Result<i64> {
+        match self {
+            Self::Csv(store) => store.begin_fetch_run(start).await,
+            Self::Json(store) => store.begin_fetch_run(start).await,
+            Self::Sqlite(store) => store.begin_fetch_run(start).await,
+        }
+    }
+
+    async fn finish_fetch_run(&self, run_id: i64, finish: &FetchRunFinish) -> Result<()> {
+        match self {
+            Self::Csv(store) => store.finish_fetch_run(run_id, finish).await,
+            Self::Json(store) => store.finish_fetch_run(run_id, finish).await,
+            Self::Sqlite(store) => store.finish_fetch_run(run_id, finish).await,
         }
     }
 }

@@ -1,9 +1,13 @@
 use std::collections::HashSet;
 
+use jiff::tz::TimeZone;
+
+use crate::domain::error::DomainError;
+use crate::domain::identity::ScrobbleIdentity;
 use crate::domain::{Scrobble, Stats};
 
 /// A collection of scrobbles with the history invariants applied: newest
-/// first, and duplicate scrobbles removed.
+/// first, and duplicate scrobbles removed by canonical domain identity.
 #[derive(Clone, Debug, Default)]
 pub struct History {
     scrobbles: Vec<Scrobble>,
@@ -20,8 +24,8 @@ impl History {
         sort_and_deduplicate(&mut self.scrobbles);
     }
 
-    pub fn generate_stats(&self) -> Stats {
-        Stats::new(&self.scrobbles)
+    pub fn generate_stats(&self, time_zone: &TimeZone) -> Result<Stats, DomainError> {
+        Stats::new(&self.scrobbles, time_zone)
     }
 
     pub fn most_recent(&self) -> Option<&Scrobble> {
@@ -29,7 +33,7 @@ impl History {
     }
 
     pub fn total_saved_scrobbles(&self) -> i32 {
-        self.scrobbles.len() as i32
+        i32::try_from(self.scrobbles.len()).unwrap_or(i32::MAX)
     }
 
     pub fn as_slice(&self) -> &[Scrobble] {
@@ -59,8 +63,12 @@ impl<'a> IntoIterator for &'a History {
 }
 
 fn sort_and_deduplicate(scrobbles: &mut Vec<Scrobble>) {
-    scrobbles.sort_unstable_by_key(|scrobble| scrobble.timestamp_utc);
-    let mut seen = HashSet::with_capacity(scrobbles.len());
-    scrobbles.retain(|scrobble| seen.insert(scrobble.calculate_hash()));
+    scrobbles.sort_by(|left, right| {
+        left.timestamp_utc()
+            .cmp(&right.timestamp_utc())
+            .then_with(|| left.identity().cmp(&right.identity()))
+    });
+    let mut seen: HashSet<ScrobbleIdentity> = HashSet::with_capacity(scrobbles.len());
+    scrobbles.retain(|scrobble| seen.insert(scrobble.identity()));
     scrobbles.reverse();
 }

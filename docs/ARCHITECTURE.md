@@ -47,13 +47,13 @@ infrastructure / adapters    (Last.fm HTTP, CSV, JSON, SQLite, config, filesyste
 ## Storage behavior
 
 - Configuration lives at `dirs::config_dir()/rustfm_scraper/config.json`.
-- Scrobbles live in the working directory passed to the storage adapters as `<username>.csv`, `<username>.json`, or `<username>.db`.
-- `timestamp_utc` is the canonical instant. `datetime_local` is serialized as RFC 3339 with offset using the system time zone.
-- Existing CSV/JSON files without `mbid` remain readable; missing MBIDs become `None`.
-- SQLite migrations are embedded in the binary; no `sqlx` CLI or `DATABASE_URL` is required. Legacy databases are baselined by schema state and upgraded in place.
+- Data lives under `dirs::data_dir()/rustfm_scraper/` by default; `RUSTFM_DATA_DIR` overrides it. The files are `rustfm-scraper.db` (SQLite), `rustfm-scraper.csv`, or `rustfm-scraper.json`. Paths are not derived from usernames or the current working directory.
+- SQLite uses the normalized single-account schema in [SCHEMA.md](SCHEMA.md): singleton `profile`, catalog tables, `fetch_runs`, immutable `scrobbles`, and `catalog_merges`. The initial migration is `migrations/0001_initial_schema.sql`; there is no legacy database baselining or compatibility path.
+- SQLite migrations are embedded in the binary; no `sqlx` CLI or `DATABASE_URL` is required. The store caches one pool per database and applies migrations once.
+- `timestamp_utc` is the canonical instant. Local dates are derived through the `Calendar` port (`RUSTFM_TIMEZONE` overrides the system timezone); they are not persisted.
+- CSV and JSON are versioned export projections using export schema version 1 with an explicit schema version and UTC timestamps. Legacy file compatibility is not supported.
+- The Last.fm adapter requests `extended=1` and maps artist/album MBIDs, URLs, optional loved state, profile metadata, and provenance into the domain model. The API key is not stored in SQLite.
 - `RUSTFM_API_URL` overrides the Last.fm API base URL for offline tests; unset in production.
-
-The target fresh single-user schema (single-account database, normalized catalog, UTC-only events, provenance, and fresh migration plan) is specified in [SCHEMA.md](SCHEMA.md). Implementation is tracked under #61 and its subissues; until those land, the storage behavior above describes the current implementation.
 
 ## Related documents
 

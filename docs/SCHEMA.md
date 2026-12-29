@@ -1,6 +1,6 @@
 # Fresh Single-User Schema Specification
 
-Status: approved design target; implementation is tracked by the migration issues under #61. This document defines the fresh SQLite schema and policy decisions for the single-account application. It intentionally does not define compatibility with legacy `<username>.db`, CSV, JSON, or migration baselining.
+Status: implemented by the fresh initial migration `migrations/0001_initial_schema.sql` and the Phase 1 migration work (#67). This document defines the fresh SQLite schema and policy decisions for the single-account application. It intentionally does not define compatibility with legacy `<username>.db`, CSV, JSON, or migration baselining.
 
 ## Scope and decisions
 

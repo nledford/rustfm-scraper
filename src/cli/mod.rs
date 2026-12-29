@@ -32,9 +32,6 @@ pub struct Config {
 /// A subcommand for fetching your listening history from Last.fm
 #[derive(clap::Args)]
 pub struct Fetch {
-    /// A Last.fm username
-    #[arg(short)]
-    pub username: Option<String>,
     /// The page number to fetch. Defaults to first page.
     #[arg(short)]
     pub page: Option<i32>,
@@ -47,7 +44,7 @@ pub struct Fetch {
     /// End timestamp of a range - only display scrobbles before this time, in UNIX timestamp format
     #[arg(short)]
     pub to: Option<i64>,
-    /// Create new file, rather than append tracks to an existing file
+    /// Replace the saved history, rather than append tracks to it
     #[arg(short = 'n')]
     pub new_file: bool,
     /// Fetches all new tracks from beginning of current day, rather than since last saved track
@@ -55,10 +52,6 @@ pub struct Fetch {
     pub current_day: bool,
 }
 
-/// A subcommand for calculating stats from a saved file
+/// A subcommand for calculating stats from the saved history
 #[derive(clap::Args)]
-pub struct Stats {
-    /// A Last.fm username
-    #[arg(short)]
-    pub username: Option<String>,
-}
+pub struct Stats {}
