@@ -78,7 +78,6 @@ target/
 .github
 .worktrees
 .cargo
-tests
 features
 docs
 target
