@@ -65,6 +65,7 @@ The repository also has a `Makefile.toml` with cargo-make tasks (`cargo make bui
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Target hexagonal architecture, dependency rule, and module map |
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | Ubiquitous language for code, scenarios, and docs |
 | [docs/INVARIANTS.md](docs/INVARIANTS.md) | Non-negotiable rules and the tests that prove them |
+| [docs/SCHEMA.md](docs/SCHEMA.md) | Target fresh single-user SQLite schema, identity policy, and migration plan |
 | [migrations/](migrations/) | SQLite schema and views |
 | [tests/tests.rs](tests/tests.rs) | Integration tests |
 
