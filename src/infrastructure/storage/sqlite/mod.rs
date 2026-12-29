@@ -1,3 +1,7 @@
+//! SQLite adapter for history, catalog, fetch runs, and export ledger state.
+//!
+//! Connection setup and migrations live here; catalog helpers and export
+//! queries are split into sibling modules to keep the SQL surface reviewable.
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -14,7 +18,9 @@ use crate::application::ports::{
 use crate::domain::{History, Scrobble, ScrobbleSeed, UserProfile};
 use crate::infrastructure::fs;
 
+// Catalog resolution/merge helpers.
 mod catalog;
+// Export source and ledger implementations.
 mod export;
 
 use catalog::insert_scrobbles;
@@ -29,10 +35,26 @@ pub struct SqliteStore {
 }
 
 impl SqliteStore {
+    /// Open the default database file under `data_dir`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let store = rustfm_scraper::infrastructure::storage::SqliteStore::new("/tmp/rustfm-example");
+    /// assert!(store.path().ends_with("rustfm-scraper.db"));
+    /// ```
     pub fn new(data_dir: impl Into<PathBuf>) -> Self {
         Self::from_path(data_dir.into().join(DATABASE_FILE_NAME))
     }
 
+    /// Open (or lazily create) a database at an explicit path.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let store = rustfm_scraper::infrastructure::storage::SqliteStore::from_path("/tmp/example.db");
+    /// assert_eq!(store.path(), std::path::Path::new("/tmp/example.db"));
+    /// ```
     pub fn from_path(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
@@ -40,6 +62,7 @@ impl SqliteStore {
         }
     }
 
+    /// Return the database file path without opening the pool.
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -54,6 +77,8 @@ impl SqliteStore {
             .synchronous(SqliteSynchronous::Normal)
     }
 
+    /// Return the connection pool, opening the database and applying
+    /// migrations on first use.
     pub async fn pool(&self) -> Result<SqlitePool> {
         let mut guard = self.pool.lock().await;
         if let Some(pool) = guard.as_ref() {
@@ -78,6 +103,7 @@ impl SqliteStore {
         Ok(pool)
     }
 
+    /// Close the pool if it is open, allowing filesystem cleanup on Windows.
     pub async fn close(&self) -> Result<()> {
         let pool = self.pool.lock().await.take();
         if let Some(pool) = pool {

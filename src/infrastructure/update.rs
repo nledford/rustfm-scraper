@@ -1,3 +1,4 @@
+//! Self-update support backed by GitHub Releases and `self_update`.
 use anyhow::{Context, Result};
 
 const REPO_OWNER: &str = "nledford";
@@ -8,6 +9,13 @@ const CHECKSUMS_ASSET: &str = "SHA256SUMS";
 /// Path to the executable inside release archives produced by `.github/workflows/release.yml`.
 ///
 /// Release archives use a top-level `rustfm-scraper-<version>-<target>/` directory.
+///
+/// # Examples
+///
+/// ```
+/// let path = rustfm_scraper::infrastructure::update::archive_bin_path();
+/// assert!(path.starts_with("rustfm-scraper-{{ version }}-{{ target }}/"));
+/// ```
 pub fn archive_bin_path() -> String {
     let bin = if cfg!(windows) {
         "rustfm-scraper.exe"

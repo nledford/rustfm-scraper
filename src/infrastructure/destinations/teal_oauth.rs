@@ -1,3 +1,4 @@
+//! ATProto OAuth/keyring integration and DPoP-based teal.fm publishing.
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -41,6 +42,7 @@ const TEAL_SCOPE_COLLECTION: &str = "fm.teal.feed.play";
 const TEAL_MAX_ATTEMPTS: u32 = 5;
 
 #[derive(Clone)]
+/// Adapter from `jacquard`'s minimal HTTP client trait to the project's reqwest client.
 pub struct ReqwestHttp(reqwest::Client);
 
 impl HttpClient for ReqwestHttp {
