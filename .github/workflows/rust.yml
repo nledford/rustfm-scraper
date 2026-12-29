@@ -34,5 +34,7 @@ jobs:
         run: just fmt-check
       - name: Lint
         run: just lint
+      - name: Check module boundaries
+        run: just check-boundaries
       - name: Test
         run: just test

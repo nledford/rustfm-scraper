@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
+use rustfm_scraper::application::config::StorageFormat;
 use rustfm_scraper::application::ports::ScrobbleStore;
-use rustfm_scraper::config::StorageFormat;
 use rustfm_scraper::domain::{History, Scrobble};
 use rustfm_scraper::infrastructure::storage::{CsvStore, JsonStore, SqliteStore, Storage};
 

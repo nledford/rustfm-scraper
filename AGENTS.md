@@ -74,23 +74,24 @@ Keep these files true when behavior changes. Update `README.md` when a user-visi
 
 | The code knows about... | It goes in |
 |---|---|
-| Clap commands, fetch flow, stats command | `src/app/` |
-| Config file loading, creation, and updates | `src/config.rs` |
-| CSV, JSON, and SQLite persistence | `src/data/` (`db/` for SQLite) |
+| Clap commands, prompts, and console output | `src/cli/` |
+| Use cases (`FetchHistory`, `CalculateStats`) and config schema | `src/application/` |
+| Port traits (`MusicSource`, `ScrobbleStore`, `ConfigStore`, `Clock`, `Reporter`) | `src/application/ports/` |
 | Last.fm API requests, response parsing, and wire DTOs | `src/infrastructure/lastfm/` |
-| Port traits implemented by adapters | `src/application/ports/` |
-| Saved scrobbles | `src/data/record.rs` |
-| Statistics calculations | `src/domain/stats.rs` |
-| Shared timestamp, locale, and duration helpers | `src/utils.rs` |
+| CSV, JSON, and SQLite persistence plus migrations | `src/infrastructure/storage/` |
+| Config file persistence | `src/infrastructure/config.rs` |
+| System clock | `src/infrastructure/clock.rs` |
+| Saved scrobble persistence records | `src/infrastructure/storage/record.rs` |
+| Pure scrobbles, history, statistics, and time rules | `src/domain/` |
+| Composition root, adapter wiring, and runtime setup | `src/main.rs` |
 | Library exports | `src/lib.rs` |
-| Binary entry point and runtime setup | `src/main.rs` |
 
 Application data paths:
 
 - Config: `dirs::config_dir()/rustfm_scraper/config.json`
 - Scrobbles: `<username>.csv`, `<username>.json`, or `<username>.db` in the current working directory
 
-SQLite migrations are embedded with `include_str!` in `src/data/db/mod.rs`. When adding a migration, add the file under `migrations/` with a timestamped name and include it in `src/data/db/mod.rs` in order. Do not reintroduce the `sqlx` CLI requirement.
+SQLite migrations are embedded with `sqlx::migrate!("./migrations")` in `src/infrastructure/storage/sqlite.rs`. When adding a migration, add the file under `migrations/` with a timestamped name; `sqlx` discovers and orders it automatically. Do not reintroduce the `sqlx` CLI requirement.
 
 ## How to work: BDD, DDD and TDD
 

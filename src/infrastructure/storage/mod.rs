@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use anyhow::Result;
 use async_trait::async_trait;
 
+use crate::application::config::StorageFormat;
 use crate::application::ports::{ScrobbleStore, StorageKind};
-use crate::config::StorageFormat;
 use crate::domain::{History, Scrobble};
 
 pub use csv::CsvStore;

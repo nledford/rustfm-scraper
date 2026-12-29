@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-use crate::config::Config;
+use crate::application::config::Config;
 
 /// Outcome of reading the persisted configuration.
 pub enum ConfigLoadResult {
