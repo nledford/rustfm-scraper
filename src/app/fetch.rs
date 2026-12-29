@@ -2,16 +2,19 @@ use anyhow::Result;
 use num_format::ToFormattedString;
 
 use crate::app::Fetch;
+use crate::application::ports::MusicSource;
 use crate::config::{Config, StorageFormat};
 use crate::data::db;
-use crate::domain::{History, Scrobble, window};
-use crate::{data, lastfm, utils};
+use crate::domain::{History, window};
+use crate::infrastructure::lastfm::LastFmClient;
+use crate::{data, utils};
 
 pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
     let username = f.username.unwrap_or(config.default_username.clone());
 
     println!("Fetching user profile `{}`...", username);
-    let user = lastfm::profile::fetch_profile(&username, &config.api_key).await?;
+    let music_source = LastFmClient::new(&config.api_key)?;
+    let user = music_source.fetch_profile(&username).await?;
 
     println!("Username: {}", user.name);
     println!(
@@ -78,25 +81,16 @@ pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
         most_recent_timestamp,
     );
 
-    let new_tracks = lastfm::recently_played::fetch_tracks(
-        &user,
-        &config.api_key,
-        page,
-        limit,
-        min_timestamp,
-        to,
-    )
-    .await?;
+    println!("Fetching recent tracks...");
+    let new_scrobbles = music_source
+        .fetch_recent_tracks(&user, page, limit, min_timestamp, to)
+        .await?;
 
-    if new_tracks.is_empty() {
+    if new_scrobbles.is_empty() {
         println!("No new tracks were retrieved from Last.fm");
         return Ok(());
     }
 
-    let new_scrobbles = new_tracks
-        .iter()
-        .map(data::scrobble_from_track)
-        .collect::<Result<Vec<Scrobble>>>()?;
     let new_tracks_len = new_scrobbles.len();
     let new_history = History::new(new_scrobbles);
 

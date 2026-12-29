@@ -4,7 +4,6 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::domain::Scrobble;
-use crate::models::recent_tracks::Track;
 
 /// The persisted representation of a scrobble.
 ///
@@ -52,22 +51,6 @@ impl ScrobbleRecord {
             mbid: self.mbid,
         })
     }
-}
-
-pub fn scrobble_from_track(track: &Track) -> Result<Scrobble> {
-    let timestamp_utc = track.date().time_stamp();
-    let local_date = crate::domain::time::local_date(timestamp_utc, &TimeZone::system())
-        .context("Invalid scrobble timestamp")?;
-
-    Ok(Scrobble {
-        title: track.name.clone(),
-        artist: track.artist.name.clone(),
-        album: track.album.text.clone(),
-        loved: track.loved(),
-        timestamp_utc,
-        local_date,
-        mbid: (!track.mbid.is_empty()).then(|| track.mbid.clone()),
-    })
 }
 
 fn format_local_timestamp(timestamp_utc: i64) -> Result<String> {

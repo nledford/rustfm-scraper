@@ -54,8 +54,8 @@ infrastructure / adapters    (Last.fm HTTP, CSV, JSON, SQLite, config, filesyste
 | `src/app/` | Clap command definitions plus transitional fetch/stats orchestration and output |
 | `src/config.rs` | Config schema, file I/O, prompts, and database initialization (to be split) |
 | `src/data/` | CSV/JSON/SQLite adapters; `data::record` holds serde persistence records |
-| `src/lastfm/` | Last.fm HTTP calls and DTO mapping (to move behind `MusicSource`) |
-| `src/models/` | Last.fm wire DTOs (`recent_tracks`, `user`, `ApiResponse`) |
+| `src/application/` | Port traits (`MusicSource`, `ScrobbleStore`, `Clock`) and use cases |
+| `src/infrastructure/lastfm/` | Last.fm HTTP client, wire DTOs, retries, and DTO-to-domain mapping behind `MusicSource` |
 | `src/utils.rs` | Locale and current-time helpers |
 
 ## Storage behavior

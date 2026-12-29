@@ -77,9 +77,10 @@ Keep these files true when behavior changes. Update `README.md` when a user-visi
 | Clap commands, fetch flow, stats command | `src/app/` |
 | Config file loading, creation, and updates | `src/config.rs` |
 | CSV, JSON, and SQLite persistence | `src/data/` (`db/` for SQLite) |
-| Last.fm API requests and response parsing | `src/lastfm/` |
-| Deserialized API models and saved scrobbles | `src/models/` |
-| Statistics calculations | `src/stats.rs` |
+| Last.fm API requests, response parsing, and wire DTOs | `src/infrastructure/lastfm/` |
+| Port traits implemented by adapters | `src/application/ports/` |
+| Saved scrobbles | `src/data/record.rs` |
+| Statistics calculations | `src/domain/stats.rs` |
 | Shared timestamp, locale, and duration helpers | `src/utils.rs` |
 | Library exports | `src/lib.rs` |
 | Binary entry point and runtime setup | `src/main.rs` |
