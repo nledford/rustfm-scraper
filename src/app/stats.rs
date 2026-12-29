@@ -1,21 +1,24 @@
+use std::path::Path;
+
 use anyhow::Result;
 use num_format::ToFormattedString;
 
+use crate::application::ports::ScrobbleStore;
 use crate::config::Config;
-use crate::{app, data, utils};
+use crate::infrastructure::storage::Storage;
+use crate::{app, utils};
 
-pub fn stats(s: app::Stats, config: Config) -> Result<()> {
+pub async fn stats(s: app::Stats, config: Config, data_dir: &Path) -> Result<()> {
     let username = s.username.unwrap_or(config.default_username);
 
-    if data::find_which_file_exists(&username)?.is_none() {
+    let store = Storage::new(config.storage_format, data_dir);
+    let Some(saved_scrobbles) = store.load(&username).await? else {
         println!(
             "No file for `{}` exists. Stats cannot be calculated.",
             username
         );
         return Ok(());
-    }
-
-    let saved_scrobbles = data::load_from_any_file(&username)?;
+    };
 
     println!("Crunching stats for {}...\n", username);
     let stats = saved_scrobbles.generate_stats();

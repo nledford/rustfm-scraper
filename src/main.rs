@@ -23,12 +23,14 @@ fn main() -> Result<()> {
 async fn run() -> Result<()> {
     let opts = Opts::parse();
     let store = FileConfigStore::default_path()?;
+    let data_dir = env::current_dir()?;
 
     let config = {
         let mut input = io::stdin().lock();
         let mut output = io::stdout().lock();
         let config =
-            app::config::load_or_initialize_config(&store, &mut input, &mut output).await?;
+            app::config::load_or_initialize_config(&store, &mut input, &mut output, &data_dir)
+                .await?;
         output.flush()?;
         config
     };
@@ -46,11 +48,11 @@ async fn run() -> Result<()> {
                     output.flush()?;
                     config
                 };
-                app::config::ensure_sqlite_database(&config).await?;
+                app::config::ensure_sqlite_database(&config, &data_dir).await?;
             }
         },
-        SubCommand::Fetch(f) => app::fetch::fetch(f, config).await?,
-        SubCommand::Stats(s) => app::stats::stats(s, config)?,
+        SubCommand::Fetch(f) => app::fetch::fetch(f, config, &data_dir).await?,
+        SubCommand::Stats(s) => app::stats::stats(s, config, &data_dir).await?,
     }
 
     println!("\nDone!");

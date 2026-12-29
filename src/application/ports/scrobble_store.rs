@@ -4,8 +4,11 @@ use async_trait::async_trait;
 use crate::domain::{History, Scrobble};
 
 /// Persists a user's scrobble history in a storage format.
-#[async_trait]
+#[async_trait(?Send)]
 pub trait ScrobbleStore: Send + Sync {
+    /// Creates or upgrades the storage for `username` if the backend needs it.
+    async fn ensure_ready(&self, username: &str) -> Result<()>;
+
     /// Loads the saved history, or `None` when no history exists yet.
     async fn load(&self, username: &str) -> Result<Option<History>>;
 

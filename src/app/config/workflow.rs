@@ -1,10 +1,11 @@
 use std::io::{BufRead, Write};
+use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
-use crate::application::ports::{ConfigLoadResult, ConfigStore};
+use crate::application::ports::{ConfigLoadResult, ConfigStore, ScrobbleStore};
 use crate::config::{Config, StorageFormat};
-use crate::data::db;
+use crate::infrastructure::storage::SqliteStore;
 
 /// Loads the stored configuration, creating one through interactive prompts when
 /// it is missing or unreadable.
@@ -12,18 +13,19 @@ pub async fn load_or_initialize_config(
     store: &dyn ConfigStore,
     input: &mut impl BufRead,
     output: &mut impl Write,
+    data_dir: &Path,
 ) -> Result<Config> {
     loop {
         match store.load()? {
             ConfigLoadResult::Found(config) => return Ok(config),
             ConfigLoadResult::Missing => {
                 let config = initialize_config(store, input, output)?;
-                ensure_sqlite_database(&config).await?;
+                ensure_sqlite_database(&config, data_dir).await?;
             }
             ConfigLoadResult::Invalid => {
                 eprintln!("An error occurred with your config file. Please create a new one.");
                 let config = initialize_config(store, input, output)?;
-                ensure_sqlite_database(&config).await?;
+                ensure_sqlite_database(&config, data_dir).await?;
             }
         }
     }
@@ -97,9 +99,11 @@ pub fn print_config(config: &Config, full_config: bool) {
 }
 
 /// Builds the SQLite database when the configuration selects SQLite storage.
-pub async fn ensure_sqlite_database(config: &Config) -> Result<()> {
+pub async fn ensure_sqlite_database(config: &Config, data_dir: &Path) -> Result<()> {
     if let StorageFormat::Sqlite = config.storage_format {
-        db::build_sqlite_database(&config.default_username).await?;
+        SqliteStore::new(data_dir)
+            .ensure_ready(&config.default_username)
+            .await?;
     }
 
     Ok(())
@@ -307,7 +311,7 @@ mod tests {
         let mut input = Cursor::new(Vec::new());
         let mut output = Vec::new();
 
-        let loaded = load_or_initialize_config(&store, &mut input, &mut output)
+        let loaded = load_or_initialize_config(&store, &mut input, &mut output, &dir.path)
             .await
             .unwrap();
 
@@ -322,7 +326,7 @@ mod tests {
         let mut input = Cursor::new(b"key\ntester\n1\n");
         let mut output = Vec::new();
 
-        let loaded = load_or_initialize_config(&store, &mut input, &mut output)
+        let loaded = load_or_initialize_config(&store, &mut input, &mut output, &dir.path)
             .await
             .unwrap();
 
