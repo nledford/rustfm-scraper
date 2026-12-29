@@ -293,3 +293,53 @@ impl Destination for TealDestination {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+    use crate::application::export::PortableListen;
+
+    fn listen(
+        timestamp_utc: i64,
+        title: String,
+        artist: String,
+        mbid: Option<String>,
+    ) -> ExportItem {
+        ExportItem {
+            source_id: 1,
+            listen: PortableListen {
+                title,
+                artist,
+                album: Some("Album".into()),
+                track_mbid: mbid,
+                artist_mbid: None,
+                album_mbid: None,
+                track_url: None,
+                artist_url: None,
+                album_url: None,
+                timestamp_utc,
+                source: "lastfm".into(),
+                fetched_at_utc: 1,
+            },
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn deterministic_keys_are_valid_tids_and_stable(
+            timestamp_utc in 0_i64..4_000_000_000,
+            title in "[A-Za-z][A-Za-z0-9 ]{0,24}",
+            artist in "[A-Za-z][A-Za-z0-9 ]{0,20}",
+            mbid in prop::option::of("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
+        ) {
+            let item = listen(timestamp_utc, title, artist, mbid);
+            let key = deterministic_rkey(&item);
+            prop_assert_eq!(key.len(), 13);
+            prop_assert!("234567abcdefghij".contains(key.chars().next().unwrap()));
+            prop_assert!(key.chars().all(|c| "234567abcdefghijklmnopqrstuvwxyz".contains(c)));
+            prop_assert_eq!(deterministic_rkey(&item), key);
+        }
+    }
+}

@@ -251,6 +251,18 @@ async fn repeated_pool_creation_is_idempotent() {
         .await
         .unwrap();
     assert_eq!(count, 2);
+
+    store.close().await.unwrap();
+    let reopened = SqliteStore::new(&dir.path);
+    reopened.ensure_ready().await.unwrap();
+    let pool = reopened.pool().await.unwrap();
+    assert_eq!(applied_versions(&pool).await, vec![1, 2]);
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 2);
+    reopened.close().await.unwrap();
 }
 
 #[tokio::test]

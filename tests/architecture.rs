@@ -19,11 +19,8 @@ fn source_files(dir: &Path) -> Vec<PathBuf> {
 
 fn production_source(path: &Path) -> String {
     let source = fs::read_to_string(path).unwrap();
-    source
-        .split("#[cfg(test)]")
-        .next()
-        .unwrap_or(&source)
-        .to_string()
+    let cutoff = source.rfind("#[cfg(test)]").unwrap_or(source.len());
+    source[..cutoff].to_string()
 }
 
 fn assert_layer_avoids(layer: &str, forbidden: &[&str]) {
@@ -63,6 +60,11 @@ fn domain_is_pure() {
             "crate::application",
             "TimeZone::system",
             "Timestamp::now",
+            "SystemTime",
+            "Instant::now",
+            "std::env",
+            "std::process",
+            "dirs::",
         ],
     );
 }
@@ -83,6 +85,11 @@ fn application_depends_only_on_domain_and_ports() {
             "crate::cli",
             "println!",
             "eprintln!",
+            "SystemTime",
+            "Instant::now",
+            "std::env",
+            "std::process",
+            "dirs::",
         ],
     );
 }
@@ -121,10 +128,38 @@ fn destination_adapters_do_not_run_sql_or_print() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/infrastructure/destinations");
     for path in source_files(&root) {
         let source = production_source(&path);
-        for needle in ["sqlx", "println!", "eprintln!", "crate::cli"] {
+        for needle in [
+            "sqlx",
+            "println!",
+            "eprintln!",
+            "crate::cli",
+            "crate::infrastructure::storage",
+            "ExportLedger",
+        ] {
             assert!(
                 !source.contains(needle),
                 "destination adapter must not depend on `{needle}` (found in {})",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn infrastructure_adapters_do_not_depend_on_each_other() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/infrastructure");
+    let groups = [
+        ("lastfm", "crate::infrastructure::storage"),
+        ("lastfm", "crate::infrastructure::destinations"),
+        ("storage", "crate::infrastructure::lastfm"),
+        ("storage", "crate::infrastructure::destinations"),
+    ];
+    for (dir, forbidden) in groups {
+        for path in source_files(&root.join(dir)) {
+            let source = production_source(&path);
+            assert!(
+                !source.contains(forbidden),
+                "infrastructure::{dir} must not depend on `{forbidden}` (found in {})",
                 path.display()
             );
         }

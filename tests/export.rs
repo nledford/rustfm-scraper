@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use rustfm_scraper::application::export::{ExportHistory, ExportRequest};
 use rustfm_scraper::application::ports::{Clock, ExportHistorySource, ExportLedger, ScrobbleStore};
@@ -161,7 +162,23 @@ async fn koito_file_export_writes_golden_payload_and_resumes() {
     assert_eq!(first.failed, 0);
     let files = koito_files(&output_dir);
     assert_eq!(files.len(), 1);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&files[0]).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(
+            fs::metadata(&output_dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+    }
     let payload: serde_json::Value = serde_json::from_slice(&fs::read(&files[0]).unwrap()).unwrap();
+    eprintln!(
+        "KOITO_PAYLOAD_BEGIN\n{}\nKOITO_PAYLOAD_END",
+        serde_json::to_string_pretty(&payload).unwrap()
+    );
     assert_eq!(payload["version"], "1");
     assert_eq!(payload["user"], "tester");
     assert_eq!(payload["listens"].as_array().unwrap().len(), 2);
@@ -216,11 +233,43 @@ async fn koito_file_dry_run_and_fresh_semantics() {
     assert_eq!(dry.planned, 1);
     assert_eq!(dry.sent, 0);
     assert!(koito_files(&output_dir).is_empty());
+    let pool = store.pool().await.unwrap();
+    for query in [
+        "SELECT COUNT(*) FROM export_runs",
+        "SELECT COUNT(*) FROM export_items",
+    ] {
+        let count: i64 = sqlx::query_scalar(query).fetch_one(&pool).await.unwrap();
+        assert_eq!(count, 0, "dry run mutated {query}");
+    }
 
     ExportHistory::new(source, ledger, &destination, &clock)
         .execute(ExportRequest::default(), &mut reporter)
         .await
         .unwrap();
+    let dry_fresh = ExportHistory::new(source, ledger, &destination, &clock)
+        .execute(
+            ExportRequest {
+                dry_run: true,
+                fresh: true,
+                ..Default::default()
+            },
+            &mut reporter,
+        )
+        .await
+        .unwrap();
+    assert_eq!(dry_fresh.planned, 1);
+    let still_sent: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM export_items WHERE status = 'sent'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(still_sent, 1, "dry-run fresh mutated sent ledger state");
+    let normal = ExportHistory::new(source, ledger, &destination, &clock)
+        .execute(ExportRequest::default(), &mut reporter)
+        .await
+        .unwrap();
+    assert_eq!(normal.sent, 0);
+    assert_eq!(normal.skipped, 1);
     let fresh = ExportHistory::new(source, ledger, &destination, &clock)
         .execute(
             ExportRequest {
@@ -240,23 +289,41 @@ async fn read_http_request(stream: &mut tokio::net::TcpStream) -> String {
 
     let mut request = Vec::new();
     let mut buffer = [0_u8; 4096];
-    loop {
-        let read = stream.read(&mut buffer).await.unwrap();
+    let header_end = loop {
+        let read = tokio::time::timeout(Duration::from_secs(5), stream.read(&mut buffer))
+            .await
+            .expect("timed out reading mock HTTP request")
+            .unwrap();
+        if read == 0 {
+            break request
+                .windows(4)
+                .position(|window| window == b"\r\n\r\n")
+                .unwrap_or(request.len());
+        }
+        request.extend_from_slice(&buffer[..read]);
+        if let Some(header_end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+            break header_end;
+        }
+    };
+    let headers = String::from_utf8_lossy(&request[..header_end]);
+    let content_length = headers
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find_map(|(name, value)| {
+            name.eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse::<usize>().ok())
+                .flatten()
+        })
+        .unwrap_or(0);
+    while request.len() < header_end + 4 + content_length {
+        let read = tokio::time::timeout(Duration::from_secs(5), stream.read(&mut buffer))
+            .await
+            .expect("timed out reading mock HTTP body")
+            .unwrap();
         if read == 0 {
             break;
         }
         request.extend_from_slice(&buffer[..read]);
-        if let Some(header_end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
-            let headers = String::from_utf8_lossy(&request[..header_end]);
-            let content_length = headers
-                .lines()
-                .find_map(|line| line.strip_prefix("Content-Length:"))
-                .and_then(|value| value.trim().parse::<usize>().ok())
-                .unwrap_or(0);
-            if request.len() >= header_end + 4 + content_length {
-                break;
-            }
-        }
     }
     String::from_utf8_lossy(&request).to_string()
 }
@@ -308,7 +375,16 @@ async fn koito_api_destination_sends_import_payload_with_token() {
     assert!(request.contains("\"listen_type\":\"import\""));
     assert!(request.contains("\"artist_name\":\"Artist\""));
     assert!(request.contains("\"recording_mbid\":\"33333333-3333-3333-3333-333333333333\""));
-    assert!(!request.contains("secret-key\r\n\r\n"));
+    let body = request
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body)
+        .unwrap_or_default();
+    let payload: serde_json::Value = serde_json::from_str(body).unwrap();
+    assert_eq!(payload["listen_type"], "import");
+    assert_eq!(
+        payload["payload"][0]["track_metadata"]["artist_name"],
+        "Artist"
+    );
 }
 
 #[tokio::test]
@@ -389,6 +465,15 @@ async fn teal_destination_writes_fm_teal_feed_play_records() {
         rkeys.push(rkey);
     }
     assert_ne!(rkeys[0], rkeys[1]);
+    let first_body = requests[0]
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body)
+        .unwrap_or_default();
+    let first_json: serde_json::Value = serde_json::from_str(first_body).unwrap();
+    eprintln!(
+        "TEAL_PAYLOAD_BEGIN\n{}\nTEAL_PAYLOAD_END",
+        serde_json::to_string_pretty(&first_json).unwrap()
+    );
     let combined = requests.join("\n");
     assert!(combined.contains("\"trackName\":\"First\""));
     assert!(combined.contains("\"trackName\":\"Second\""));
@@ -609,4 +694,23 @@ async fn catalog_merge_preserves_sent_export_ledger_state() {
         "surviving scrobble {} lost its sent export state; completed={completed:?}",
         surviving.0
     );
+}
+
+#[test]
+fn destination_constructors_reject_unsafe_urls() {
+    for url in [
+        "ftp://example.invalid",
+        "https://user:pass@example.invalid",
+        "https://example.invalid/?token=secret",
+        "https://example.invalid/#fragment",
+    ] {
+        assert!(
+            KoitoApiDestination::new(url, "key").is_err(),
+            "Koito accepted {url}"
+        );
+        assert!(
+            TealDestination::new(url, "did:plc:test", "token").is_err(),
+            "teal accepted {url}"
+        );
+    }
 }

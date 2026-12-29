@@ -70,10 +70,45 @@ impl Drop for MockServer {
     }
 }
 
+fn read_request(stream: &mut TcpStream) -> std::io::Result<String> {
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut request = Vec::new();
+    let mut buffer = [0_u8; 4096];
+    let header_end = loop {
+        let read = stream.read(&mut buffer)?;
+        if read == 0 {
+            break request
+                .windows(4)
+                .position(|window| window == b"\r\n\r\n")
+                .unwrap_or(request.len());
+        }
+        request.extend_from_slice(&buffer[..read]);
+        if let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+            break end;
+        }
+    };
+    let headers = String::from_utf8_lossy(&request[..header_end]);
+    let content_length = headers
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find_map(|(name, value)| {
+            name.eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse::<usize>().ok())
+                .flatten()
+        })
+        .unwrap_or(0);
+    while request.len() < header_end + 4 + content_length {
+        let read = stream.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        request.extend_from_slice(&buffer[..read]);
+    }
+    Ok(String::from_utf8_lossy(&request).to_string())
+}
+
 fn handle_request(stream: &mut TcpStream, scrobbles: usize) -> std::io::Result<()> {
-    let mut buffer = [0_u8; 8192];
-    let read = stream.read(&mut buffer)?;
-    let request = String::from_utf8_lossy(&buffer[..read]);
+    let request = read_request(stream)?;
     let body = if request.contains("method=user.getInfo") {
         user_json(scrobbles)
     } else {
@@ -150,6 +185,8 @@ struct CliWorld {
     work_dir: PathBuf,
     server: Option<MockServer>,
     status: Option<i32>,
+    stdout: String,
+    stderr: String,
     output: String,
 }
 
@@ -169,6 +206,8 @@ impl CliWorld {
             work_dir,
             server: None,
             status: None,
+            stdout: String::new(),
+            stderr: String::new(),
             output: String::new(),
         }
     }
@@ -208,19 +247,20 @@ impl CliWorld {
         command
             .args(args)
             .current_dir(&self.work_dir)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("XDG_CONFIG_HOME", &self.config_home)
             .env("HOME", self.root.join("home"))
             .env("RUSTFM_DATA_DIR", &self.work_dir)
-            .env("RUSTFM_TIMEZONE", "UTC")
-            .env_remove("RUSTFM_API_URL");
+            .env("RUSTFM_TIMEZONE", "UTC");
         if let Some(server) = &self.server {
             command.env("RUSTFM_API_URL", &server.url);
         }
         let output = command.output().expect("failed to run rustfm-scraper");
         self.status = output.status.code();
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        self.output = format!("{stdout}{stderr}");
+        self.stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        self.stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        self.output = format!("{}{}", self.stdout, self.stderr);
     }
 }
 
@@ -230,55 +270,57 @@ impl Drop for CliWorld {
     }
 }
 
-fn write_json_scrobbles(path: &Path) {
+fn write_json_scrobbles(path: &Path, count: usize) {
+    let scrobbles: Vec<_> = (0..count)
+        .map(|index| {
+            let title = match index {
+                0 => "First".to_string(),
+                1 => "Second".to_string(),
+                _ => format!("Track {}", index + 1),
+            };
+            let timestamp = 1_609_502_400_i64 + index as i64 * 86_400;
+            serde_json::json!({
+                "schema_version": 1,
+                "timestamp_utc": timestamp,
+                "title": title,
+                "artist": "Artist",
+                "album": "Album",
+                "track_mbid": null,
+                "artist_mbid": null,
+                "album_mbid": null,
+                "track_url": null,
+                "artist_url": null,
+                "album_url": null,
+                "track_loved": index % 2 == 1,
+                "track_loved_observed_at_utc": "2021-01-10T12:00:00Z",
+                "source": "lastfm",
+                "fetched_at_utc": "2021-01-10T12:00:00Z"
+            })
+        })
+        .collect();
     let export = serde_json::json!({
         "schema_version": 1,
-        "scrobbles": [
-            {
-                "schema_version": 1,
-                "timestamp_utc": 1_609_502_400_i64,
-                "title": "First",
-                "artist": "Artist",
-                "album": "Album",
-                "track_mbid": null,
-                "artist_mbid": null,
-                "album_mbid": null,
-                "track_url": null,
-                "artist_url": null,
-                "album_url": null,
-                "track_loved": false,
-                "track_loved_observed_at_utc": "2021-01-10T12:00:00Z",
-                "source": "lastfm",
-                "fetched_at_utc": "2021-01-10T12:00:00Z"
-            },
-            {
-                "schema_version": 1,
-                "timestamp_utc": 1_610_280_000_i64,
-                "title": "Second",
-                "artist": "Artist",
-                "album": "Album",
-                "track_mbid": null,
-                "artist_mbid": null,
-                "album_mbid": null,
-                "track_url": null,
-                "artist_url": null,
-                "album_url": null,
-                "track_loved": true,
-                "track_loved_observed_at_utc": "2021-01-10T12:00:00Z",
-                "source": "lastfm",
-                "fetched_at_utc": "2021-01-10T12:00:00Z"
-            }
-        ]
+        "scrobbles": scrobbles
     });
     fs::write(path, serde_json::to_string_pretty(&export).unwrap()).unwrap();
 }
 
-fn write_csv_scrobbles(path: &Path) {
-    let csv = "\
-schema_version,timestamp_utc,title,artist,album,track_mbid,artist_mbid,album_mbid,track_url,artist_url,album_url,track_loved,track_loved_observed_at_utc,source,fetched_at_utc
-1,1609502400,First,Artist,Album,,,,,,,false,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z
-1,1610280000,Second,Artist,Album,,,,,,,true,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z
-";
+fn write_csv_scrobbles(path: &Path, count: usize) {
+    let mut csv = String::from(
+        "schema_version,timestamp_utc,title,artist,album,track_mbid,artist_mbid,album_mbid,track_url,artist_url,album_url,track_loved,track_loved_observed_at_utc,source,fetched_at_utc\n",
+    );
+    for index in 0..count {
+        let title = match index {
+            0 => "First".to_string(),
+            1 => "Second".to_string(),
+            _ => format!("Track {}", index + 1),
+        };
+        let timestamp = 1_609_502_400_i64 + index as i64 * 86_400;
+        let loved = if index % 2 == 1 { "true" } else { "false" };
+        csv.push_str(&format!(
+            "1,{timestamp},{title},Artist,Album,,,,,,,{loved},2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z\n"
+        ));
+    }
     fs::write(path, csv).unwrap();
 }
 
@@ -288,13 +330,13 @@ fn saved_configuration(world: &mut CliWorld, username: String, format: String, a
 }
 
 #[given(expr = "a saved scrobbles file {string} with {int} scrobbles in January 2021")]
-fn saved_json_scrobbles(world: &mut CliWorld, filename: String, _count: usize) {
-    write_json_scrobbles(&world.work_dir.join(filename));
+fn saved_json_scrobbles(world: &mut CliWorld, filename: String, count: usize) {
+    write_json_scrobbles(&world.work_dir.join(filename), count);
 }
 
 #[given(expr = "a saved CSV scrobbles file {string} with {int} scrobbles in January 2021")]
-fn saved_csv_scrobbles(world: &mut CliWorld, filename: String, _count: usize) {
-    write_csv_scrobbles(&world.work_dir.join(filename));
+fn saved_csv_scrobbles(world: &mut CliWorld, filename: String, count: usize) {
+    write_csv_scrobbles(&world.work_dir.join(filename), count);
 }
 
 #[given(expr = "the Last.fm API is available with {int} scrobbles")]
@@ -314,6 +356,24 @@ fn command_succeeds(world: &mut CliWorld) {
         Some(0),
         "command failed; output:\n{}",
         world.output
+    );
+}
+
+#[then("the command fails")]
+fn command_fails(world: &mut CliWorld) {
+    assert!(
+        world.status.is_some_and(|code| code != 0),
+        "command unexpectedly succeeded; output:\n{}",
+        world.output
+    );
+}
+
+#[then(expr = "the error output contains {string}")]
+fn error_output_contains(world: &mut CliWorld, expected: String) {
+    assert!(
+        world.stderr.contains(&expected),
+        "stderr did not contain {expected:?}:\n{}",
+        world.stderr
     );
 }
 
@@ -409,10 +469,6 @@ fn file_contains(world: &mut CliWorld, filename: String, expected: String) {
 
 #[tokio::main]
 async fn main() {
-    if std::env::args().any(|arg| arg == "--list") {
-        return;
-    }
-
     CliWorld::cucumber()
         .fail_on_skipped()
         .run_and_exit(concat!(env!("CARGO_MANIFEST_DIR"), "/features"))

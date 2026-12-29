@@ -9,7 +9,7 @@ license = "MIT OR Apache-2.0"
 categories = [ "api-bindings", "multimedia" ]
 readme = "README.md"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.94"
 
 [dependencies]
 anyhow = "1.0.105"
@@ -31,6 +31,7 @@ unicode-normalization = "0.1.26"
 [dev-dependencies]
 assert_cmd = "2.2.2"
 cucumber = "0.23.0"
+proptest = "1.12.0"
 
 [[test]]
 name = "acceptance"
