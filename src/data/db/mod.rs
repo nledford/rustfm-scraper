@@ -10,6 +10,8 @@ use crate::models::saved_scrobbles::SavedScrobbles;
 const FIRST_MIGRATION: &str = include_str!("../../../migrations/20210603134630_scrobbles.sql");
 const SECOND_MIGRATION: &str =
     include_str!("../../../migrations/20210624134916_all_dates_view.sql");
+const MBID_MIGRATION: &str =
+    include_str!("../../../migrations/20251027172000_add_metabrainz_id.sql");
 
 fn database_name(username: &str) -> String {
     format!("{}.db", username)
@@ -27,6 +29,18 @@ fn connect_options(database_name: &str) -> SqliteConnectOptions {
         .synchronous(SqliteSynchronous::Normal)
 }
 
+async fn apply_migrations(pool: &SqlitePool) -> Result<()> {
+    let columns: Vec<(String,)> = sqlx::query_as("SELECT name FROM pragma_table_info('scrobbles')")
+        .fetch_all(pool)
+        .await?;
+
+    if !columns.iter().any(|(name,)| name == "mbid") {
+        sqlx::raw_sql(MBID_MIGRATION).execute(pool).await?;
+    }
+
+    Ok(())
+}
+
 pub async fn build_sqlite_database(username: &str) -> Result<()> {
     if check_if_sqlite_database_exists(username) {
         return Ok(());
@@ -41,6 +55,7 @@ pub async fn build_sqlite_database(username: &str) -> Result<()> {
 
     sqlx::raw_sql(FIRST_MIGRATION).execute(&pool).await?;
     sqlx::raw_sql(SECOND_MIGRATION).execute(&pool).await?;
+    apply_migrations(&pool).await?;
 
     pool.close().await;
 
@@ -54,8 +69,10 @@ pub async fn get_sqlite_pool(username: &str) -> Result<SqlitePool> {
 
     let db_name = database_name(username);
     let options = connect_options(&db_name).create_if_missing(true);
+    let pool = SqlitePool::connect_with(options).await?;
+    apply_migrations(&pool).await?;
 
-    Ok(SqlitePool::connect_with(options).await?)
+    Ok(pool)
 }
 
 pub async fn insert_scrobbles(scrobbles: &SavedScrobbles, pool: &SqlitePool) -> Result<i32> {
@@ -65,8 +82,8 @@ pub async fn insert_scrobbles(scrobbles: &SavedScrobbles, pool: &SqlitePool) -> 
     for scrobble in scrobbles.get_saved_scrobbles() {
         sqlx::query(
             r#"
-            INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc)
-            VALUES (?1, ?2, ?3, ?4, ?5)
+            INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc, mbid)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6)
             "#,
         )
         .bind(&scrobble.title)
@@ -74,6 +91,7 @@ pub async fn insert_scrobbles(scrobbles: &SavedScrobbles, pool: &SqlitePool) -> 
         .bind(&scrobble.album)
         .bind(scrobble.loved)
         .bind(scrobble.timestamp_utc)
+        .bind(&scrobble.mbid)
         .execute(&mut *tx)
         .await?;
         count += 1;
