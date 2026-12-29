@@ -85,6 +85,29 @@ Application data paths:
 
 SQLite migrations are embedded with `include_str!` in `src/data/db/mod.rs`. When adding a migration, add the file under `migrations/` with a timestamped name and include it in `src/data/db/mod.rs` in order. Do not reintroduce the `sqlx` CLI requirement.
 
+## How to work: BDD, DDD and TDD
+
+Follow all three whenever possible. Deviating needs a stated reason in the pull request.
+
+**Behavior first (BDD).** Every user-visible behavior starts as a Given/When/Then scenario in `features/<bounded-context>/*.feature`, before any test or code for it, in the ubiquitous language, never endpoints, tables, or crates. Scenarios say what the user does and sees—fetching scrobbles, saving to a storage format, printing stats—not how the code is arranged. Tags pick the runner once the harness exists: untagged scenarios are use cases with fakes and a fake clock; `@e2e` scenarios drive the real binary.
+
+**Domain first (DDD).**
+
+- Use the ubiquitous language consistently in code, tests, scenarios, and docs. A new domain term goes into the project glossary first.
+- Respect bounded contexts and aggregates. Invariants live on the domain type or service that owns them, not in adapters or command handlers.
+- Parse outside input into domain types once, where it enters (Last.fm API responses, CSV/JSON files, SQLite rows, config, CLI arguments). The core takes those types, never raw strings. A type that cannot hold an invalid value beats a check plus its test.
+- Keep the dependency rule: rules with no I/O, async, or clock live in the domain; use cases and their ports depend on the domain; adapters (Last.fm HTTP, CSV/JSON/SQLite storage, config, CLI) depend inward. Adapters never depend on each other.
+- The core returns typed errors, never user-facing sentences. The CLI or presentation layer turns them into text.
+- Time and randomness enter through ports or parameters, not ambient calls in domain code.
+
+**Test first (TDD).**
+
+- No production code without a failing test that requires it: red, green, refactor. A bug fix starts with a test that reproduces the bug.
+- A behavior change starts with a `test:` commit whose tests compile and fail at run time. Stub new APIs with `todo!()` so the failure is at run time, not a compile error. Implementation commits follow. Renames, formatting, wording, dependency updates, and CI tooling are exempt; say so in the pull request.
+- Test behavior, boundaries, invariants, and errors. Do not test wiring, mock echoes, source text, or incidental defaults.
+- Doubles replace ports only. Domain behavior is never mocked. A new port gets a contract suite that runs against both its fake and its real adapter.
+- There is no coverage gate. A surviving mutation, when mutation testing is available, means a behavior no test asserts.
+
 ## Code rules
 
 - **Rust 2024, current stable APIs.** Use `edition = "2024"` and the latest stable dependency APIs. Replace deprecated calls instead of silencing warnings.
@@ -116,7 +139,7 @@ For non-trivial behavior changes, get one independent adversarial review from a 
 
 ## Commits and pull requests
 
-- **Commits:** Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `ci:`, `chore:`), one coherent change per commit, imperative subject, body saying why. Each commit should build and pass its tests.
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `ci:`, `chore:`), one coherent change per commit, imperative subject, body saying why. Each commit should build and pass its tests, except the leading `test:` commit of a behavior change, which must compile and fail at run time.
 - **Never commit** API keys, `config.json`, real scrobble files, `.db` files, or build artifacts. Commit `Cargo.lock` with manifest changes.
 - **Keep unrelated changes separate.** Do not mix formatting, dependency updates, and behavior changes in one commit.
 - **Branch protection:** `main` requires the `build` status check and blocks force pushes and deletions. Do not bypass protection. Direct pushes are allowed, but ask the maintainer before pushing.
