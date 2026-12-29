@@ -317,6 +317,50 @@ fn command_succeeds(world: &mut CliWorld) {
     );
 }
 
+fn koito_export_dir(world: &CliWorld) -> PathBuf {
+    world.work_dir.join("exports").join("koito")
+}
+
+fn koito_export_files(world: &CliWorld) -> Vec<PathBuf> {
+    let dir = koito_export_dir(world);
+    if !dir.exists() {
+        return Vec::new();
+    }
+    let mut files = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.contains("koito"))
+        })
+        .collect::<Vec<_>>();
+    files.sort();
+    files
+}
+
+#[then(expr = "the Koito export directory contains {int} Koito file(s)")]
+fn koito_export_file_count(world: &mut CliWorld, count: usize) {
+    let files = koito_export_files(world);
+    assert_eq!(
+        files.len(),
+        count,
+        "unexpected Koito export files: {files:?}"
+    );
+}
+
+#[then(expr = "the Koito export contains {int} listens")]
+fn koito_export_listen_count(world: &mut CliWorld, count: usize) {
+    let files = koito_export_files(world);
+    let file = files.last().expect("expected a Koito export file");
+    let payload: serde_json::Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+    assert_eq!(
+        payload["listens"].as_array().unwrap().len(),
+        count,
+        "unexpected Koito export payload: {payload}"
+    );
+}
+
 #[then(expr = "the output contains {string}")]
 fn output_contains(world: &mut CliWorld, expected: String) {
     assert!(

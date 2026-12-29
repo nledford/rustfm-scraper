@@ -43,8 +43,6 @@ Several agents may share the checkout:
 
 Run the CLI against a temporary working directory and temporary config directory (`XDG_CONFIG_HOME`, `HOME`) so tests and manual checks do not read or overwrite the maintainer's real files. Never run `fetch` against the real Last.fm API in automated tests.
 
-The repository also has a `Makefile.toml` with cargo-make tasks (`cargo make build`, `test`, `format`, `run`, and so on), but the raw `cargo` commands above are the source of truth.
-
 ## Use this, not that
 
 | Task | Use | Not | Why |
@@ -66,6 +64,7 @@ The repository also has a `Makefile.toml` with cargo-make tasks (`cargo make bui
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | Ubiquitous language for code, scenarios, and docs |
 | [docs/INVARIANTS.md](docs/INVARIANTS.md) | Non-negotiable rules and the tests that prove them |
 | [docs/SCHEMA.md](docs/SCHEMA.md) | Target fresh single-user SQLite schema, identity policy, and migration plan |
+| [docs/EXPORT.md](docs/EXPORT.md) | Outbound destination formats, ledger, credentials, and limits |
 | [migrations/](migrations/) | Fresh SQLite schema migration |
 | [tests/tests.rs](tests/tests.rs) | Integration tests |
 
@@ -76,11 +75,12 @@ Keep these files true when behavior changes. Update `README.md` when a user-visi
 | The code knows about... | It goes in |
 |---|---|
 | Clap commands, prompts, and console output | `src/cli/` |
-| Use cases (`FetchHistory`, `CalculateStats`) and config schema | `src/application/` |
-| Port traits (`MusicSource`, `ScrobbleStore`, `ConfigStore`, `Clock`, `Reporter`) | `src/application/ports/` |
+| Use cases (`FetchHistory`, `CalculateStats`, `ExportHistory`), config/export models | `src/application/` |
+| Port traits (`MusicSource`, `ScrobbleStore`, `ExportHistorySource`, `Destination`, `ExportLedger`, `CredentialStore`, `ConfigStore`, `Clock`, `Reporter`) | `src/application/ports/` |
 | Last.fm API requests, response parsing, and wire DTOs | `src/infrastructure/lastfm/` |
 | CSV, JSON, and SQLite persistence plus migrations | `src/infrastructure/storage/` |
-| Config file persistence | `src/infrastructure/config.rs` |
+| Config file persistence and environment credentials | `src/infrastructure/config.rs`, `src/infrastructure/credentials.rs` |
+| Koito and teal.fm destination adapters | `src/infrastructure/destinations/` |
 | System clock | `src/infrastructure/clock.rs` |
 | Saved scrobble persistence records | `src/infrastructure/storage/record.rs` |
 | Pure scrobbles, history, statistics, and time rules | `src/domain/` |

@@ -16,4 +16,28 @@ pub trait Reporter {
     fn no_saved_file(&mut self, username: &str) -> io::Result<()>;
     fn crunching_stats(&mut self, username: &str) -> io::Result<()>;
     fn stats(&mut self, stats: &Stats) -> io::Result<()>;
+    fn export_started(&mut self, _destination: &str, _dry_run: bool) -> io::Result<()> {
+        Ok(())
+    }
+    fn export_progress(
+        &mut self,
+        _destination: &str,
+        _sent: usize,
+        _failed: usize,
+    ) -> io::Result<()> {
+        Ok(())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn export_finished(
+        &mut self,
+        _destination: &str,
+        _seen: usize,
+        _planned: usize,
+        _sent: usize,
+        _skipped: usize,
+        _failed: usize,
+        _dry_run: bool,
+    ) -> io::Result<()> {
+        Ok(())
+    }
 }

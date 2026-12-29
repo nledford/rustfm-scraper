@@ -115,3 +115,18 @@ fn legacy_modules_are_gone() {
         );
     }
 }
+
+#[test]
+fn destination_adapters_do_not_run_sql_or_print() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/infrastructure/destinations");
+    for path in source_files(&root) {
+        let source = production_source(&path);
+        for needle in ["sqlx", "println!", "eprintln!", "crate::cli"] {
+            assert!(
+                !source.contains(needle),
+                "destination adapter must not depend on `{needle}` (found in {})",
+                path.display()
+            );
+        }
+    }
+}
