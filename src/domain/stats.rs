@@ -85,7 +85,7 @@ fn get_total_days(scrobbles: &[Scrobble]) -> i64 {
     let first_date = scrobbles.last().expect("Could not get first track").date();
     let last_date = scrobbles.first().expect("Could not get last track").date();
 
-    last_date.duration_since(first_date).as_secs() / 86_400
+    (last_date.duration_since(first_date).as_secs() / 86_400).max(1)
 }
 
 fn get_total_weeks(scrobbles: &[Scrobble]) -> f64 {

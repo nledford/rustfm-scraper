@@ -23,22 +23,30 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// Last.fm HTTP client implementing the [`MusicSource`] port.
 pub struct LastFmClient {
     api_key: String,
+    api_url: String,
     http: Client,
 }
 
 impl LastFmClient {
     pub fn new(api_key: impl Into<String>) -> Result<Self> {
+        Self::with_base_url(api_key, API_URL)
+    }
+
+    /// Builds a client against a custom API base URL (used by offline tests).
+    pub fn with_base_url(api_key: impl Into<String>, api_url: impl Into<String>) -> Result<Self> {
         let http = Client::builder().timeout(REQUEST_TIMEOUT).build()?;
 
         Ok(Self {
             api_key: api_key.into(),
+            api_url: api_url.into(),
             http,
         })
     }
 
     fn profile_url(&self, username: &str) -> String {
         format!(
-            "{API_URL}?method={method}&user={user}&api_key={api_key}&format=json",
+            "{}?method={method}&user={user}&api_key={api_key}&format=json",
+            self.api_url,
             method = "user.getInfo",
             user = username,
             api_key = self.api_key,
@@ -54,7 +62,8 @@ impl LastFmClient {
         to: i64,
     ) -> String {
         format!(
-            "{API_URL}?method={method}&user={user}&api_key={api_key}&format=json&extended=1&page={page}&limit={limit}&from={from}&to={to}",
+            "{}?method={method}&user={user}&api_key={api_key}&format=json&extended=1&page={page}&limit={limit}&from={from}&to={to}",
+            self.api_url,
             method = "user.getRecentTracks",
             user = user.name,
             api_key = self.api_key,
