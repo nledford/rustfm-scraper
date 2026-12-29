@@ -31,21 +31,38 @@ pub struct Attr {
 
 impl Attr {
     pub fn page(&self) -> Result<i32> {
-        parse_i32(&self.page, "page").map(|value| value.max(0))
+        let value = parse_i32(&self.page, "page")?;
+        if value < 0 {
+            anyhow::bail!("Last.fm returned a negative page value");
+        }
+        Ok(value)
     }
 
     pub fn per_page(&self) -> Result<i32> {
-        parse_i32(&self.per_page, "perPage").map(|value| value.clamp(0, 200))
+        let value = parse_i32(&self.per_page, "perPage")?;
+        if !(0..=200).contains(&value) {
+            anyhow::bail!("Last.fm returned an invalid perPage value: {value}");
+        }
+        Ok(value)
     }
 
     pub fn total_tracks(&self) -> Result<i64> {
-        self.total
+        let value: i64 = self
+            .total
             .parse()
-            .context("Last.fm returned an invalid total track count")
+            .context("Last.fm returned an invalid total track count")?;
+        if value < 0 {
+            anyhow::bail!("Last.fm returned a negative total track count");
+        }
+        Ok(value)
     }
 
     pub fn total_pages(&self) -> Result<i32> {
-        parse_i32(&self.total_pages, "totalPages").map(|value| value.max(0))
+        let value = parse_i32(&self.total_pages, "totalPages")?;
+        if value < 0 {
+            anyhow::bail!("Last.fm returned a negative totalPages value");
+        }
+        Ok(value)
     }
 }
 

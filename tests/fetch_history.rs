@@ -492,3 +492,33 @@ async fn calculate_stats_returns_value_or_missing_result() {
     );
     assert!(reporter.events.contains(&"no_file:tester".into()));
 }
+
+#[tokio::test]
+async fn fetch_enforces_documented_limit_default_and_maximum() {
+    for (limit, expected) in [
+        (None, 50),
+        (Some(0), 50),
+        (Some(-10), 50),
+        (Some(200), 200),
+        (Some(201), 200),
+        (Some(1), 1),
+    ] {
+        let source = FakeMusicSource::new(user(), vec![Vec::new()]);
+        let store = FakeStore::new(None);
+        let clock = FakeClock {
+            now: 5_000,
+            today_start: 4_000,
+        };
+        let mut reporter = RecordingReporter::default();
+        let mut req = request("default");
+        req.limit = limit;
+
+        FetchHistory::new(&source, &store, &clock)
+            .execute(req, &mut reporter)
+            .await
+            .unwrap();
+
+        let calls = source.calls.lock().unwrap();
+        assert_eq!(calls[0].1, expected, "limit input {limit:?}");
+    }
+}

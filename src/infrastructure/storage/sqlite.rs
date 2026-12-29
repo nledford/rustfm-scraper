@@ -13,7 +13,7 @@ use crate::application::ports::{
     AccountMismatch, AppendResult, FetchRunFinish, FetchRunStart, ScrobbleStore, StorageKind,
 };
 use crate::domain::{History, Scrobble, ScrobbleSeed, UserProfile, text_key};
-use crate::infrastructure::storage::fs;
+use crate::infrastructure::fs;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 const DATABASE_FILE_NAME: &str = "rustfm-scraper.db";

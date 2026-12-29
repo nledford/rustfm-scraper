@@ -6,6 +6,8 @@
 //! to download the listening history for a given user and saves the data locally to a file.
 //!
 //! In order to run this application, you will need to generate your own [API Key](https://www.last.fm/api).
+//! Listening data is provided by [Last.fm](https://www.last.fm); use is subject to the
+//! [Last.fm API Terms of Service](https://www.last.fm/api/tos).
 //!
 //! # Example usage
 //!

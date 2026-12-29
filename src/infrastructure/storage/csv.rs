@@ -8,8 +8,10 @@ use crate::application::ports::{
     AppendResult, FetchRunFinish, FetchRunStart, ScrobbleStore, StorageKind,
 };
 use crate::domain::{History, Scrobble, UserProfile};
-use crate::infrastructure::storage::fs::write_atomic;
-use crate::infrastructure::storage::record::{EXPORT_SCHEMA_VERSION, ScrobbleRecord};
+use crate::infrastructure::fs::write_atomic;
+use crate::infrastructure::storage::record::{
+    EXPORT_SCHEMA_VERSION, ScrobbleRecord, write_attribution_notice,
+};
 
 const EXPORT_HEADERS: [&str; 15] = [
     "schema_version",
@@ -56,7 +58,8 @@ impl CsvStore {
             }
             writer.flush().context("Error flushing csv writer")?;
             Ok(())
-        })
+        })?;
+        write_attribution_notice(&self.data_dir)
     }
 }
 

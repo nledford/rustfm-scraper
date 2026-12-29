@@ -131,7 +131,7 @@ fn recent_tracks_json(scrobbles: usize) -> String {
         "recenttracks": {
             "@attr": {
                 "page": "1",
-                "perPage": "1000",
+                "perPage": "200",
                 "user": "tester",
                 "total": scrobbles.to_string(),
                 "totalPages": "1"

@@ -1,4 +1,4 @@
-use rustfm_scraper::infrastructure::lastfm::dto::recent_tracks::RecentTracksResponse;
+use rustfm_scraper::infrastructure::lastfm::dto::recent_tracks::{Attr, RecentTracksResponse};
 use rustfm_scraper::infrastructure::lastfm::dto::user::UserResponse;
 use rustfm_scraper::infrastructure::lastfm::dto::{ApiResponse, ErrorResponse};
 use rustfm_scraper::infrastructure::lastfm::mapping::{
@@ -253,4 +253,64 @@ fn user_response_mapping_rejects_invalid_profile_values() {
             "expected invalid {field} to fail"
         );
     }
+}
+
+#[test]
+fn pagination_metadata_rejects_missing_malformed_and_negative_values() {
+    let missing: Attr = serde_json::from_value(serde_json::json!({
+        "page": "1",
+        "perPage": "50",
+        "user": "alice",
+        "total": "0"
+    }))
+    .unwrap();
+    assert!(missing.total_pages().is_err());
+
+    let malformed: Attr = serde_json::from_value(serde_json::json!({
+        "page": "nope",
+        "perPage": "500",
+        "user": "alice",
+        "total": "-1",
+        "totalPages": "-2"
+    }))
+    .unwrap();
+    assert!(malformed.page().is_err());
+    assert!(malformed.per_page().is_err());
+    assert!(malformed.total_tracks().is_err());
+    assert!(malformed.total_pages().is_err());
+}
+
+#[test]
+fn recent_tracks_dto_tolerates_missing_optional_fields_and_non_ascii_names() {
+    let response: RecentTracksResponse = serde_json::from_value(serde_json::json!({
+        "recenttracks": {
+            "@attr": {
+                "page": "1",
+                "perPage": "50",
+                "user": "alice",
+                "total": "1",
+                "totalPages": "1"
+            },
+            "track": [{
+                "artist": { "name": "Årtist" },
+                "album": {},
+                "date": { "uts": "1609502400" },
+                "name": "曲名"
+            }]
+        }
+    }))
+    .unwrap();
+
+    let track = &response.recent_tracks.tracks[0];
+    assert_eq!(track.loved().unwrap(), None);
+    assert!(!track.now_playing());
+    let scrobble =
+        rustfm_scraper::infrastructure::lastfm::mapping::scrobble_from_track(track, 10).unwrap();
+    assert_eq!(scrobble.title(), "曲名");
+    assert_eq!(scrobble.artist(), "Årtist");
+    assert_eq!(scrobble.album(), None);
+    assert_eq!(scrobble.track_mbid(), None);
+    assert_eq!(scrobble.artist_mbid(), None);
+    assert_eq!(scrobble.album_mbid(), None);
+    assert_eq!(scrobble.loved(), None);
 }

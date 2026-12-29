@@ -9,6 +9,7 @@ Feature: Inspect configuration and calculate statistics
     And the output contains "Default Last.fm username: tester"
     And the output contains "Default storage format: CSV"
     And the output does not contain "secret-key"
+    And the output contains "Data provided by Last.fm"
 
   Scenario: Print the full configuration
     Given a saved configuration for "tester" using CSV with API key "secret-key"

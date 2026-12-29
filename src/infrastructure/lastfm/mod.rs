@@ -2,7 +2,9 @@
 
 mod client;
 pub mod dto;
+mod error;
 pub mod mapping;
 
-pub use client::LastFmClient;
+pub use client::{ClientTiming, LastFmClient};
+pub use error::LastFmApiError;
 pub use mapping::scrobble_from_track;
