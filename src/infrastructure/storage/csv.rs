@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 
-use crate::application::ports::ScrobbleStore;
+use crate::application::ports::{ScrobbleStore, StorageKind};
 use crate::domain::{History, Scrobble};
 use crate::infrastructure::storage::record::ScrobbleRecord;
 
@@ -36,6 +36,10 @@ impl CsvStore {
 
 #[async_trait(?Send)]
 impl ScrobbleStore for CsvStore {
+    fn kind(&self) -> StorageKind {
+        StorageKind::File
+    }
+
     async fn ensure_ready(&self, _username: &str) -> Result<()> {
         Ok(())
     }

@@ -3,9 +3,18 @@ use async_trait::async_trait;
 
 use crate::domain::{History, Scrobble};
 
+/// Broad storage backend category used for presentation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorageKind {
+    File,
+    Database,
+}
+
 /// Persists a user's scrobble history in a storage format.
 #[async_trait(?Send)]
 pub trait ScrobbleStore: Send + Sync {
+    fn kind(&self) -> StorageKind;
+
     /// Creates or upgrades the storage for `username` if the backend needs it.
     async fn ensure_ready(&self, username: &str) -> Result<()>;
 

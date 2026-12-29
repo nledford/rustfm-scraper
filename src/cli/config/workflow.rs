@@ -81,21 +81,26 @@ pub fn update_config(
     Ok(config)
 }
 
-/// Prints the configuration summary, hiding the API key unless `full_config` is set.
-pub fn print_config(config: &Config, full_config: bool) {
+/// Writes the configuration summary, hiding the API key unless `full_config` is set.
+pub fn print_config(config: &Config, full_config: bool, output: &mut impl Write) -> Result<()> {
     let storage_format = match config.storage_format {
         StorageFormat::Csv => "CSV",
         StorageFormat::Json => "JSON",
         StorageFormat::Sqlite => "Sqlite",
     };
 
-    println!("Current Configuration:");
-    println!("Default Last.fm username: {}", config.default_username);
-    println!("Default storage format: {}", storage_format);
+    writeln!(output, "Current Configuration:")?;
+    writeln!(
+        output,
+        "Default Last.fm username: {}",
+        config.default_username
+    )?;
+    writeln!(output, "Default storage format: {}", storage_format)?;
 
     if full_config {
-        println!("Current Last.fm API key: {}", config.api_key);
+        writeln!(output, "Current Last.fm API key: {}", config.api_key)?;
     }
+    Ok(())
 }
 
 /// Builds the SQLite database when the configuration selects SQLite storage.
