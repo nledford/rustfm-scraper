@@ -1,7 +1,4 @@
-use chrono::Duration;
 use num_format::{Locale, SystemLocale};
-
-use crate::models::saved_scrobbles::SavedScrobble;
 
 pub fn get_locale() -> Locale {
     let system_locale = SystemLocale::default()
@@ -16,28 +13,10 @@ pub fn get_locale() -> Locale {
 
 /// Retrieves the current UTC date and time as a unix timestamp in seconds
 pub fn get_current_unix_timestamp() -> i64 {
-    chrono::Utc::now().timestamp()
+    jiff::Timestamp::now().as_second()
 }
 
-fn get_duration(scrobbles: &[SavedScrobble]) -> Duration {
-    let first_date = scrobbles.last().expect("Could not get first track").date();
-    let last_date = scrobbles.first().expect("Could not get last track").date();
-
-    last_date - first_date
-}
-
-pub fn get_total_days(scrobbles: &[SavedScrobble]) -> i64 {
-    get_duration(scrobbles).num_days()
-}
-
-pub fn get_total_weeks(scrobbles: &[SavedScrobble]) -> f64 {
-    get_total_days(scrobbles) as f64 / (365 / 52) as f64
-}
-
-pub fn get_total_months(scrobbles: &[SavedScrobble]) -> f64 {
-    get_total_days(scrobbles) as f64 / (365 / 12) as f64
-}
-
-pub fn get_total_years(scrobbles: &[SavedScrobble]) -> f64 {
-    get_total_days(scrobbles) as f64 / 365_f64
+/// Retrieves the start of the current UTC day as a unix timestamp in seconds
+pub fn get_current_day_start_unix_timestamp() -> i64 {
+    get_current_unix_timestamp().div_euclid(86_400) * 86_400
 }

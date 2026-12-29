@@ -1,4 +1,3 @@
-use chrono::prelude::*;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -128,13 +127,5 @@ pub struct Date {
 impl Date {
     pub fn time_stamp(&self) -> i64 {
         self.uts.parse().unwrap()
-    }
-
-    pub fn datetime_utc(&self) -> DateTime<Utc> {
-        DateTime::from_timestamp(self.time_stamp(), 0).expect("valid UTC timestamp")
-    }
-
-    pub fn datetime_local(&self) -> DateTime<Local> {
-        self.datetime_utc().with_timezone(&Local)
     }
 }

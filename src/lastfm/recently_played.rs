@@ -4,15 +4,15 @@ use anyhow::{Context, Result, anyhow};
 use futures::stream::{self, StreamExt, TryStreamExt};
 use indicatif::ProgressBar;
 
+use crate::domain::UserProfile;
 use crate::lastfm;
 use crate::models::ApiResponse;
 use crate::models::recent_tracks::{Attr, RecentTracksResponse, Track};
-use crate::models::user::User;
 
 const MAX_RETRIES: usize = 5;
 
 pub async fn fetch_tracks(
-    user: &User,
+    user: &UserProfile,
     api_key: &str,
     page: i32,
     limit: i32,
@@ -93,7 +93,7 @@ pub async fn fetch_page(url: &str, client: &reqwest::Client) -> Result<Vec<Track
 }
 
 pub async fn fetch_tracks_metadata(
-    user: &User,
+    user: &UserProfile,
     api_key: &str,
     page: i32,
     limit: i32,

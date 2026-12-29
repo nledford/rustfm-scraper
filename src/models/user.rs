@@ -1,7 +1,4 @@
-use num_format::ToFormattedString;
 use serde::Deserialize;
-
-use crate::utils;
 
 #[derive(Deserialize)]
 pub struct UserResponse {
@@ -20,11 +17,12 @@ pub struct Registered {
 #[derive(Deserialize)]
 pub struct User {
     /// The total number of playlists the user has created
+    #[allow(dead_code)]
     playlists: String,
 
     /// The total number of tracks scrobbled by the user
     #[serde(rename = "playcount")]
-    play_count: String,
+    pub play_count: String,
 
     /// The user's gender
     pub gender: String,
@@ -52,30 +50,7 @@ pub struct User {
 
     /// The user's age
     pub age: String,
-    // pub bootstrap: String,
     /// The user's real name, if provided
     #[serde(rename = "realname")]
     pub real_name: String,
-}
-
-impl User {
-    /// Get the number of playlists created by the user
-    pub fn playlists(&self) -> i32 {
-        self.playlists.parse().unwrap()
-    }
-
-    /// Get the number of playlists created by the user, formatted according to the user's system locale
-    pub fn playlists_formatted(&self) -> String {
-        self.playlists().to_formatted_string(&utils::get_locale())
-    }
-
-    /// Get the total number of scrobbles by the user
-    pub fn play_count(&self) -> i32 {
-        self.play_count.parse().unwrap()
-    }
-
-    pub fn play_count_formatted(&self) -> String {
-        let locale = utils::get_locale();
-        self.play_count().to_formatted_string(&locale)
-    }
 }
