@@ -30,6 +30,10 @@ lint:
 test *filter:
     cargo test {{filter}}
 
+# Run the BDD acceptance scenarios
+test-bdd:
+    cargo test --test acceptance
+
 # Run the checks CI requires
 verify: fmt-check lint test
 
