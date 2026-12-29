@@ -20,7 +20,8 @@ pub struct Attr {
     page: String,
     #[serde(rename = "perPage")]
     per_page: String,
-    user: String,
+    #[serde(rename = "user")]
+    _user: String,
     total: String,
     #[serde(rename = "totalPages")]
     total_pages: String,
@@ -121,24 +122,19 @@ pub struct Album {
 pub struct Date {
     uts: String,
     #[serde(rename = "#text")]
-    text: String,
+    _text: String,
 }
 
 impl Date {
     pub fn time_stamp(&self) -> i64 {
-        let timestamp: i64 = self.uts.parse().unwrap();
-        let dt = NaiveDateTime::from_timestamp(timestamp, 0);
-
-        dt.timestamp()
+        self.uts.parse().unwrap()
     }
 
     pub fn datetime_utc(&self) -> DateTime<Utc> {
-        DateTime::<Utc>::from_utc(NaiveDateTime::from_timestamp(self.time_stamp(), 0), Utc)
+        DateTime::from_timestamp(self.time_stamp(), 0).expect("valid UTC timestamp")
     }
 
     pub fn datetime_local(&self) -> DateTime<Local> {
-        let dt = self.datetime_utc().naive_utc();
-
-        Local::from_utc_datetime(&Local, &dt)
+        self.datetime_utc().with_timezone(&Local)
     }
 }

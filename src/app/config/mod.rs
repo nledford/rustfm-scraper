@@ -1,21 +1,21 @@
-use clap::Parser;
+use clap::{Args, Subcommand};
 
-#[derive(Parser)]
+#[derive(Subcommand)]
 pub enum ConfigSubCommand {
     Delete(Delete),
     Print(Print),
     Update(Update),
 }
 
-#[derive(Parser)]
+#[derive(Args)]
 pub struct Delete {}
 
-#[derive(Parser)]
+#[derive(Args)]
 pub struct Print {
     /// Prints entire configuration file, including Last.fm API key
-    #[clap(short = 'f', takes_value = false)]
+    #[arg(short = 'f')]
     pub full_config: bool,
 }
 
-#[derive(Parser)]
+#[derive(Args)]
 pub struct Update {}

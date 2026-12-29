@@ -1,153 +1,102 @@
-use std::env;
 use std::path::Path;
-use std::process::Command;
-use std::str::FromStr;
 use std::time::Duration;
 
 use anyhow::Result;
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
 use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 
-use crate::config::Config;
-use crate::models::saved_scrobbles::{SavedScrobble, SavedScrobbles};
+use crate::models::saved_scrobbles::SavedScrobbles;
 
-fn build_database_name() -> Result<String> {
-    let config = Config::load_config()?;
-    let db = format!("{}.db", config.default_username);
+const FIRST_MIGRATION: &str = include_str!("../../../migrations/20210603134630_scrobbles.sql");
+const SECOND_MIGRATION: &str =
+    include_str!("../../../migrations/20210624134916_all_dates_view.sql");
 
-    return Ok(db);
+fn database_name(username: &str) -> String {
+    format!("{}.db", username)
 }
 
-fn check_if_sqlite_database_exists() -> Result<bool> {
-    let db_name = build_database_name()?;
-    return Ok(Path::new(db_name.as_str()).exists())
+fn check_if_sqlite_database_exists(username: &str) -> bool {
+    Path::new(&database_name(username)).exists()
 }
 
-fn build_connection_string() -> Result<String> {
-    let config = Config::load_config()?;
-    let connection_string = format!("sqlite:{}.db", config.default_username);
-
-    env::set_var("DATABASE_URL", &connection_string);
-
-    Ok(connection_string)
+fn connect_options(database_name: &str) -> SqliteConnectOptions {
+    SqliteConnectOptions::new()
+        .filename(database_name)
+        .busy_timeout(Duration::from_secs(30))
+        .journal_mode(SqliteJournalMode::Wal)
+        .synchronous(SqliteSynchronous::Normal)
 }
 
-pub fn build_sqlite_database() -> Result<()> {
-    // Check if sqlite database already exists
-    if check_if_sqlite_database_exists()? {
-        // No need to re-create, return early
-        return Ok(())
+pub async fn build_sqlite_database(username: &str) -> Result<()> {
+    if check_if_sqlite_database_exists(username) {
+        return Ok(());
     }
 
-    // We just want to set the environment variable
-    let _ = build_connection_string();
+    let db_name = database_name(username);
+    let options = connect_options(&db_name).create_if_missing(true);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await?;
 
-    // Create the database
-    let _create = Command::new("sqlx")
-        .arg("database")
-        .arg("create")
-        .output()
-        .expect("Failed to create database");
+    sqlx::raw_sql(FIRST_MIGRATION).execute(&pool).await?;
+    sqlx::raw_sql(SECOND_MIGRATION).execute(&pool).await?;
 
-    let _migrations = Command::new("sqlx")
-        .arg("migrate")
-        .arg("run")
-        .output()
-        .expect("Failed to run database migrations");
+    pool.close().await;
 
     Ok(())
 }
 
-pub async fn get_sqlite_pool() -> Result<SqlitePool> {
-    if !check_if_sqlite_database_exists()? {
-        build_sqlite_database()?
+pub async fn get_sqlite_pool(username: &str) -> Result<SqlitePool> {
+    if !check_if_sqlite_database_exists(username) {
+        build_sqlite_database(username).await?;
     }
 
-    let connection_string = build_connection_string()?;
+    let db_name = database_name(username);
+    let options = connect_options(&db_name).create_if_missing(true);
 
-    let options = SqliteConnectOptions::from_str(&connection_string)?
-        .busy_timeout(Duration::from_secs(30))
-        .journal_mode(SqliteJournalMode::Wal)
-        .synchronous(SqliteSynchronous::Normal);
-
-    let pool = SqlitePool::connect_with(options).await?;
-
-    Ok(pool)
+    Ok(SqlitePool::connect_with(options).await?)
 }
 
-pub async fn insert_scrobbles(scrobbles: SavedScrobbles, pool: &SqlitePool) -> Result<i32> {
+pub async fn insert_scrobbles(scrobbles: &SavedScrobbles, pool: &SqlitePool) -> Result<i32> {
+    let mut tx = pool.begin().await?;
     let mut count = 0;
 
     for scrobble in scrobbles.get_saved_scrobbles() {
-        insert_scrobble(scrobble, pool).await?;
-        count = count + 1;
+        sqlx::query(
+            r#"
+            INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc)
+            VALUES (?1, ?2, ?3, ?4, ?5)
+            "#,
+        )
+        .bind(&scrobble.title)
+        .bind(&scrobble.artist)
+        .bind(&scrobble.album)
+        .bind(scrobble.loved)
+        .bind(scrobble.timestamp_utc)
+        .execute(&mut *tx)
+        .await?;
+        count += 1;
     }
+
+    tx.commit().await?;
 
     Ok(count)
 }
 
-async fn insert_scrobble(scrobble: SavedScrobble, pool: &SqlitePool) -> Result<i64> {
-    let mut conn = pool.acquire().await?;
-
-    let id = sqlx::query!(
-        r#"
-        INSERT INTO scrobbles (track, artist, album, loved, timestamp_utc)
-        VALUES (?1, ?2, ?3, ?4, ?5)
-        "#,
-        scrobble.title,
-        scrobble.artist,
-        scrobble.album,
-        scrobble.loved,
-        scrobble.timestamp_utc,
-    )
-        .execute(&mut conn)
-        .await?
-        .last_insert_rowid();
-
-    Ok(id)
-}
-
 pub async fn get_most_recent_scrobble(pool: &SqlitePool) -> Result<i64> {
-    let most_recent_scrobble: (i64, ) = sqlx::query_as(
+    let most_recent_scrobble: Option<(i64,)> = sqlx::query_as(
         r#"
         SELECT timestamp_utc
         FROM scrobbles
-        ORDER BY timestamp_utc
-        DESC LIMIT 1
+        ORDER BY timestamp_utc DESC
+        LIMIT 1
         "#,
     )
-        .fetch_one(pool)
-        .await?;
+    .fetch_optional(pool)
+    .await?;
 
-    let most_recent_scrobble = most_recent_scrobble.0 + 10;
+    let most_recent_scrobble = most_recent_scrobble.map_or(0, |(timestamp,)| timestamp + 10);
 
     Ok(most_recent_scrobble)
 }
-
-/*pub async fn get_scrobbles(pool: &SqlitePool) -> Result<Vec<SavedScrobble>> {
-    let mut recs = sqlx::query!(
-        r#"
-        SELECT track, artist, album, loved, timestamp_utc, timestamp_local
-        FROM scrobbles_local
-        ORDER BY timestamp_local DESC
-        "#
-    )
-        .fetch_all(pool)
-        .await?;
-
-
-    let mut scrobbles = Vec::new();
-    for rec in recs {
-        let scrobble = SavedScrobble {
-            title: rec.track,
-            artist: rec.artist,
-            album: rec.album,
-            loved: rec.loved,
-            timestamp_utc: rec.timestamp_utc,
-            datetime_local: rec.timestamp_local,
-        };
-        scrobbles.push(scrobble)
-    }
-
-    Ok(scrobbles)
-}*/

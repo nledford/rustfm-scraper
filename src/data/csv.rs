@@ -9,9 +9,9 @@ pub fn save_to_csv(scrobbles: &[Track], username: &str) -> Result<i32> {
 
     let scrobbles = SavedScrobbles::from_scrobbles(scrobbles);
 
-    let mut wtr = csv::Writer::from_path(file).unwrap();
-    scrobbles.to_csv_writer(&mut wtr);
-    wtr.flush().unwrap();
+    let mut wtr = csv::Writer::from_path(file).context("Error creating csv writer")?;
+    scrobbles.to_csv_writer(&mut wtr)?;
+    wtr.flush().context("Error flushing csv writer")?;
 
     Ok(scrobbles.total_saved_scrobbles())
 }
@@ -26,8 +26,8 @@ pub fn append_to_csv(
     saved_scrobbles.append_new_scrobbles(scrobbles);
 
     let mut wtr = csv::Writer::from_path(file).context("Error creating csv writer")?;
-    saved_scrobbles.to_csv_writer(&mut wtr);
-    wtr.flush().expect("Error flushing csv writer");
+    saved_scrobbles.to_csv_writer(&mut wtr)?;
+    wtr.flush().context("Error flushing csv writer")?;
 
     Ok(saved_scrobbles.total_saved_scrobbles())
 }
@@ -38,11 +38,11 @@ pub fn load_from_csv(username: &str) -> Result<SavedScrobbles> {
     let file = data::build_file_path(username, "csv")?;
 
     let mut rdr = csv::Reader::from_path(file).context("Error creating csv reader")?;
-    let saved_scrobbles = SavedScrobbles::from_csv_reader(&mut rdr);
+    let saved_scrobbles = SavedScrobbles::from_csv_reader(&mut rdr)?;
 
     println!(
         "{} saved scrobbles retrieved from file\n",
-        &saved_scrobbles.total_saved_scrobbles_formatted()
+        saved_scrobbles.total_saved_scrobbles_formatted()
     );
 
     Ok(saved_scrobbles)

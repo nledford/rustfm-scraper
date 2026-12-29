@@ -13,13 +13,14 @@ fn build_request_url(
     from: i64,
     to: i64,
 ) -> String {
-    format!("http://ws.audioscrobbler.com/2.0/?method={method}&user={user}&api_key={api_key}&format=json&extended=1&page={page}&limit={limit}&from={from}&to={to}",
-            method = "user.getRecentTracks",
-            user = user.name,
-            api_key = api_key,
-            page = page,
-            limit = limit,
-            from = from,
-            to = to,
+    format!(
+        "https://ws.audioscrobbler.com/2.0/?method={method}&user={user}&api_key={api_key}&format=json&extended=1&page={page}&limit={limit}&from={from}&to={to}",
+        method = "user.getRecentTracks",
+        user = user.name,
+        api_key = api_key,
+        page = page,
+        limit = limit,
+        from = from,
+        to = to,
     )
 }

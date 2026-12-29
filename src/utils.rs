@@ -1,5 +1,3 @@
-use std::ops::Sub;
-
 use chrono::Duration;
 use num_format::{Locale, SystemLocale};
 
@@ -18,14 +16,14 @@ pub fn get_locale() -> Locale {
 
 /// Retrieves the current UTC date and time as a unix timestamp in seconds
 pub fn get_current_unix_timestamp() -> i64 {
-    chrono::offset::Utc::now().timestamp()
+    chrono::Utc::now().timestamp()
 }
 
 fn get_duration(scrobbles: &[SavedScrobble]) -> Duration {
     let first_date = scrobbles.last().expect("Could not get first track").date();
     let last_date = scrobbles.first().expect("Could not get last track").date();
 
-    last_date.sub(first_date)
+    last_date - first_date
 }
 
 pub fn get_total_days(scrobbles: &[SavedScrobble]) -> i64 {

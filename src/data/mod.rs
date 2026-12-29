@@ -10,12 +10,13 @@ mod csv;
 pub mod db;
 mod json;
 
-fn validate_extension(extension: &str) {
-    let valid_extensions = vec!["csv", "json"];
+const VALID_EXTENSIONS: [&str; 2] = ["csv", "json"];
 
-    if !valid_extensions.contains(&extension) {
-        panic!("A valid extension was not provided.")
-    }
+fn validate_extension(extension: &str) {
+    assert!(
+        VALID_EXTENSIONS.contains(&extension),
+        "A valid extension was not provided."
+    );
 }
 
 fn build_file_path(username: &str, extension: &str) -> Result<PathBuf> {
@@ -34,7 +35,7 @@ pub fn check_if_file_exists(username: &str, extension: &str) -> Result<bool> {
     Ok(file.exists())
 }
 
-pub fn find_which_file_exists(username: &str) -> Result<Option<&str>> {
+pub fn find_which_file_exists(username: &str) -> Result<Option<&'static str>> {
     let exists = if check_if_file_exists(username, "csv")? {
         Some("csv")
     } else if check_if_file_exists(username, "json")? {

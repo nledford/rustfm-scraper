@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::fs::File;
@@ -14,16 +15,9 @@ use crate::models::recent_tracks::Track;
 use crate::stats::Stats;
 use crate::utils;
 
+#[derive(Default)]
 pub struct SavedScrobbles {
     saved_scrobbles: Vec<SavedScrobble>,
-}
-
-impl Default for SavedScrobbles {
-    fn default() -> Self {
-        Self {
-            saved_scrobbles: Vec::default(),
-        }
-    }
 }
 
 impl SavedScrobbles {
@@ -34,27 +28,21 @@ impl SavedScrobbles {
     }
 
     pub fn from_scrobbles(scrobbles: &[Track]) -> Self {
-        let mut saved_scrobbles = Self {
-            saved_scrobbles: SavedScrobbles::convert_scrobbles(scrobbles),
-        };
-        saved_scrobbles.sort();
-        saved_scrobbles
+        Self::new(SavedScrobble::from_scrobbles(scrobbles))
     }
 
-    pub fn from_csv_reader(rdr: &mut Reader<File>) -> Self {
+    pub fn from_csv_reader(rdr: &mut Reader<File>) -> Result<Self> {
         let saved_scrobbles = rdr
             .deserialize::<SavedScrobble>()
-            .map(|scrobble| scrobble.expect("Error deserializing scrobble"))
-            .collect::<Vec<SavedScrobble>>();
-        let mut saved_scrobbles = SavedScrobbles::new(saved_scrobbles);
-        saved_scrobbles.sort();
-        saved_scrobbles
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(Self::new(saved_scrobbles))
     }
 
-    pub fn to_csv_writer(&self, wtr: &mut Writer<File>) {
+    pub fn to_csv_writer(&self, wtr: &mut Writer<File>) -> Result<()> {
         for scrobble in &self.saved_scrobbles {
-            wtr.serialize(scrobble).expect("Error serializing scrobble")
+            wtr.serialize(scrobble)?;
         }
+        Ok(())
     }
 
     pub fn save_as_json(&self, file: &Path) -> Result<()> {
@@ -70,13 +58,13 @@ impl SavedScrobbles {
         let br = BufReader::new(f);
         let saved_scrobbles: Vec<SavedScrobble> = serde_json::from_reader(br)?;
 
-        Ok(SavedScrobbles::new(saved_scrobbles))
+        Ok(Self::new(saved_scrobbles))
     }
 
     pub fn append_new_scrobbles(&mut self, new_scrobbles: &[Track]) {
-        let mut new_saved_scrobbles = SavedScrobbles::convert_scrobbles(new_scrobbles);
+        let mut new_saved_scrobbles = SavedScrobble::from_scrobbles(new_scrobbles);
         self.saved_scrobbles.append(&mut new_saved_scrobbles);
-        self.sort()
+        self.sort();
     }
 
     pub fn generate_stats(&self) -> Stats {
@@ -96,8 +84,8 @@ impl SavedScrobbles {
             .to_formatted_string(&utils::get_locale())
     }
 
-    pub fn get_saved_scrobbles(&self) -> Vec<SavedScrobble> {
-        return self.saved_scrobbles.clone();
+    pub fn get_saved_scrobbles(&self) -> &[SavedScrobble] {
+        &self.saved_scrobbles
     }
 
     pub fn is_empty(&self) -> bool {
@@ -107,15 +95,10 @@ impl SavedScrobbles {
     fn sort(&mut self) {
         self.saved_scrobbles
             .sort_unstable_by_key(|s| s.timestamp_utc);
-        self.saved_scrobbles.dedup_by_key(|s| s.calculate_hash());
+        let mut seen = HashSet::with_capacity(self.saved_scrobbles.len());
+        self.saved_scrobbles
+            .retain(|s| seen.insert(s.calculate_hash()));
         self.saved_scrobbles.reverse();
-    }
-
-    fn convert_scrobbles(scrobbles: &[Track]) -> Vec<SavedScrobble> {
-        scrobbles
-            .iter()
-            .map(|scrobble| SavedScrobble::from_scrobble(scrobble))
-            .collect::<Vec<SavedScrobble>>()
     }
 }
 
@@ -143,10 +126,7 @@ impl SavedScrobble {
     }
 
     pub fn from_scrobbles(scrobbles: &[Track]) -> Vec<SavedScrobble> {
-        scrobbles
-            .iter()
-            .map(|scrobble| SavedScrobble::from_scrobble(scrobble))
-            .collect::<Vec<SavedScrobble>>()
+        scrobbles.iter().map(Self::from_scrobble).collect()
     }
 
     pub fn date(&self) -> NaiveDate {

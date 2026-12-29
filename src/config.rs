@@ -17,7 +17,7 @@ pub enum StorageFormat {
     Sqlite,
 }
 
-pub fn initialize_config() -> Result<()> {
+pub async fn initialize_config() -> Result<()> {
     println!("Config file does not exist. Creating one now...");
 
     let api_key = set_api_key();
@@ -26,12 +26,18 @@ pub fn initialize_config() -> Result<()> {
 
     let config = Config::new(api_key, username, storage_format);
 
-    config.save_config()
+    config.save_config()?;
+
+    if let StorageFormat::Sqlite = config.storage_format {
+        db::build_sqlite_database(&config.default_username).await?;
+    }
+
+    Ok(())
 }
 
 /// Allows the user to change settings in the configuration file
-pub fn update_config() -> Result<()> {
-    let mut config = Config::load_config()?;
+pub async fn update_config() -> Result<()> {
+    let config = Config::load_config().await?;
 
     let mut api_key = config.api_key;
     let mut username = config.default_username;
@@ -48,6 +54,7 @@ pub fn update_config() -> Result<()> {
         api_key = set_api_key();
     }
 
+    choice.clear();
     println!("Update default username? (y/n)");
     io::stdin()
         .read_line(&mut choice)
@@ -57,6 +64,7 @@ pub fn update_config() -> Result<()> {
         username = set_username();
     }
 
+    choice.clear();
     println!("Update storage format? (y/n)");
     io::stdin()
         .read_line(&mut choice)
@@ -66,18 +74,27 @@ pub fn update_config() -> Result<()> {
         storage_format = set_storage_format()?;
     }
 
-    config = Config::new(api_key, username, storage_format);
-    config.save_config()
+    let config = Config::new(api_key, username, storage_format);
+    config.save_config()?;
+
+    if let StorageFormat::Sqlite = config.storage_format {
+        db::build_sqlite_database(&config.default_username).await?;
+    }
+
+    Ok(())
+}
+
+fn read_line() -> String {
+    let mut input = String::new();
+    io::stdin()
+        .read_line(&mut input)
+        .expect("Failed to read input");
+    input.trim().to_string()
 }
 
 fn set_api_key() -> String {
     println!("Enter your Last.fm API key: ");
-    let mut api_key = String::new();
-    io::stdin()
-        .read_line(&mut api_key)
-        .expect("Failed to read api key");
-
-    api_key.trim().to_string()
+    read_line()
 }
 
 fn set_username() -> String {
@@ -85,52 +102,28 @@ fn set_username() -> String {
     println!(
         "(You can retrieve the listening history for a different Last.fm user with the `-u` flag.)"
     );
-    let mut username = String::new();
-    io::stdin()
-        .read_line(&mut username)
-        .expect("Failed to read username");
-
-    username.trim().to_string()
+    read_line()
 }
 
 fn set_storage_format() -> Result<StorageFormat> {
-    let mut valid_selection = false;
-    let mut selection = String::new();
-    let mut storage_format = None;
-
-    while !valid_selection {
+    let storage_format = loop {
         println!("Select how you would like to save your data: ");
         println!("1. CSV file");
         println!("2. JSON file");
         println!("3. Sqlite database");
 
-        io::stdin()
-            .read_line(&mut selection)
-            .expect("Failed to read selection");
-
-        let trimmed = selection.trim();
-
-        storage_format = if trimmed == "1" {
-            valid_selection = true;
-            Some(StorageFormat::Csv)
-        } else if trimmed == "2" {
-            valid_selection = true;
-            Some(StorageFormat::Json)
-        } else if trimmed == "3" {
-            valid_selection = true;
-            Some(StorageFormat::Sqlite)
-        } else {
-            println!("Invalid format selected. Valid values are 1, 2, or 3. Please try again.");
-            None
-        };
-    }
-
-    // We can safely unwrap here because `storage_format` should have a value
-    let storage_format = storage_format.unwrap();
+        match read_line().as_str() {
+            "1" => break StorageFormat::Csv,
+            "2" => break StorageFormat::Json,
+            "3" => break StorageFormat::Sqlite,
+            _ => {
+                println!("Invalid format selected. Valid values are 1, 2, or 3. Please try again.");
+            }
+        }
+    };
 
     if let StorageFormat::Sqlite = storage_format {
         println!("Sqlite storage format was selected. Building database now...");
-        db::build_sqlite_database()?;
     }
 
     Ok(storage_format)
@@ -156,20 +149,26 @@ impl Config {
         }
     }
 
-    pub fn load_config() -> Result<Self> {
-        let file = File::open(build_config_path())?;
-        let reader = BufReader::new(file);
+    pub async fn load_config() -> Result<Self> {
+        loop {
+            let file = match File::open(build_config_path()) {
+                Ok(file) => file,
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                    initialize_config().await?;
+                    continue;
+                }
+                Err(err) => return Err(err.into()),
+            };
+            let reader = BufReader::new(file);
 
-        let config = match serde_json::from_reader(reader) {
-            Ok(config) => config,
-            Err(_) => {
-                eprintln!("An error occurred with your config file. Please create a new one.");
-                initialize_config()?;
-                Config::load_config()?
+            match serde_json::from_reader(reader) {
+                Ok(config) => return Ok(config),
+                Err(_) => {
+                    eprintln!("An error occurred with your config file. Please create a new one.");
+                    initialize_config().await?;
+                }
             }
-        };
-
-        Ok(config)
+        }
     }
 
     pub fn save_config(&self) -> Result<()> {
@@ -206,7 +205,7 @@ impl Config {
 }
 
 fn build_config_path() -> PathBuf {
-    let config_dir = dirs::config_dir().unwrap();
+    let config_dir = dirs::config_dir().expect("Could not determine config directory");
 
     let path = Path::new(config_dir.as_path());
     let path = path.join(CRATE_NAME);
