@@ -1,0 +1,11 @@
+{
+  "source": "https://github.com/gabehf/Koito/blob/main/internal/export/export.go",
+  "inspected": "2026-12-29",
+  "version": "1",
+  "required_top_level": ["version", "exported_at", "user", "listens"],
+  "listen_required": ["listened_at", "client", "track", "album", "artists"],
+  "track_required": ["mbid", "duration", "aliases"],
+  "album_required": ["image_url", "mbid", "aliases", "various_artists"],
+  "artist_required": ["image_url", "mbid", "is_primary", "aliases"],
+  "alias_required": ["alias", "source", "is_primary"]
+}
