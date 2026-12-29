@@ -268,7 +268,7 @@ fn lbz_request(items: &[ExportItem]) -> LbzRequest {
             .iter()
             .map(|item| {
                 let listen = &item.listen;
-                let artist_mbids = listen.artist_mbid.clone().into_iter().collect::<Vec<_>>();
+                let artist_mbids: Vec<String> = listen.artist_mbid.iter().cloned().collect();
                 LbzPayload {
                     listened_at: listen.timestamp_utc,
                     track_metadata: LbzTrackMetadata {

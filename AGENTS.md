@@ -41,7 +41,7 @@ Several agents may share the checkout:
 | `just test-property` | Run bounded property-based tests |
 | `just mutants` | Run mutation testing on local changed code |
 | `just mutants-full` | Run the full scoped mutation suite (nightly on GitHub) |
-| `just msrv` | Check compilation with the declared Rust 1.94 MSRV |
+| `just msrv` | Check compilation with the declared Rust 1.101 MSRV |
 | `cargo build --release` | Build the release binary |
 | `cargo run -- <command>` | Run locally, for example `cargo run -- fetch` |
 

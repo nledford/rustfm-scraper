@@ -3,7 +3,7 @@ rustfm-scraper
 
 [![Latest Version](https://img.shields.io/crates/v/rustfm-scraper.svg)](https://crates.io/crates/rustfm-scraper)
 [![Rust](https://github.com/nledford/rustfm-scraper/actions/workflows/rust.yml/badge.svg?branch=main)](https://github.com/nledford/rustfm-scraper/actions)
-[![MSRV](https://img.shields.io/badge/MSRV-1.94-blue)](https://github.com/nledford/rustfm-scraper/blob/main/Cargo.toml)
+[![MSRV](https://img.shields.io/badge/MSRV-1.101-blue)](https://github.com/nledford/rustfm-scraper/blob/main/Cargo.toml)
 [![License](https://img.shields.io/crates/l/rustfm-scraper.svg)](https://github.com/nledford/rustfm-scraper#license)
 
 *rustfm-scraper* is a command-line application that downloads your listening history from Last.fm and stores it locally on your computer.

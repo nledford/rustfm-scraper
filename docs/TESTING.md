@@ -28,7 +28,7 @@ This project uses each testing technique where it provides the strongest signal.
 ## CI tiers
 
 - **Required PR gate: `just verify`** — formatting, locked clippy, architecture boundaries, and locked test suite (including BDD).
-- **MSRV job** — compiles all targets with the declared Rust 1.94 toolchain.
+- **MSRV job** — compiles all targets with the declared Rust 1.101 toolchain.
 - **Scheduled extended workflow (`.github/workflows/extended.yml`)** — nightly larger `PROPTEST_CASES` and full scoped `just mutants-full` on a nightly cron or manual dispatch.
 - **Nextest caveat:** `cargo-nextest` does not execute the custom cucumber `acceptance` harness (`harness = false`) or doctests. Any future nextest adoption must retain `cargo test --locked --test acceptance` and `cargo test --locked --doc` and assert scenarios ran.
 - **Platform coverage:** required CI runs on Linux. macOS path branches and Windows behavior are not currently exercised in required CI; document support expectations before adding platform-specific behavior.
