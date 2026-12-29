@@ -1,3 +1,4 @@
+//! Process entry point and composition root for the rustfm-scraper binary.
 use std::env;
 use std::io::{self, Write};
 
@@ -6,6 +7,7 @@ use clap::Parser;
 
 mod commands;
 
+// Command implementations and concrete adapter wiring live in `commands`.
 use commands::{data_dir, ensure_storage_ready, export_koito, export_teal, lastfm_client};
 use rustfm_scraper::application::export::ExportRequest;
 use rustfm_scraper::application::ports::ConfigStore;

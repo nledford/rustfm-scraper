@@ -1,8 +1,13 @@
+//! Catalog identity resolution and merge bookkeeping for scrobbles.
+//!
+//! Helpers operate on an existing SQLite transaction so the caller owns
+//! atomicity and rollback boundaries.
 use anyhow::Result;
 use sqlx::{Sqlite, Transaction};
 
 use crate::domain::{Scrobble, text_key};
 
+/// Insert scrobbles idempotently, resolving artist/album/track catalog rows.
 pub(super) async fn insert_scrobbles(
     tx: &mut Transaction<'_, Sqlite>,
     scrobbles: &[Scrobble],

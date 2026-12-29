@@ -1,3 +1,9 @@
+//! Binary-private command handlers.
+//!
+//! These functions compose library ports with concrete infrastructure adapters.
+//! Keeping them outside `main.rs` leaves the entry point focused on process
+//! bootstrap and command dispatch.
+
 use std::env;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -18,6 +24,7 @@ use rustfm_scraper::infrastructure::destinations::{
 use rustfm_scraper::infrastructure::lastfm::LastFmClient;
 use rustfm_scraper::infrastructure::storage::{SqliteStore, Storage};
 
+/// Export SQLite history to a Koito file or API destination.
 pub(crate) async fn export_koito(
     store: &SqliteStore,
     clock: &SystemClock,
@@ -46,6 +53,8 @@ pub(crate) async fn export_koito(
     Ok(())
 }
 
+/// Export SQLite history to teal.fm, using OAuth/keyring by default or an
+/// explicit environment token for automation.
 pub(crate) async fn export_teal(
     store: &SqliteStore,
     clock: &SystemClock,
@@ -98,6 +107,7 @@ pub(crate) async fn export_teal(
     Ok(())
 }
 
+/// Resolve the application data directory, honoring `RUSTFM_DATA_DIR`.
 pub(crate) fn data_dir() -> Result<PathBuf> {
     if let Ok(path) = env::var("RUSTFM_DATA_DIR")
         && !path.trim().is_empty()
@@ -108,6 +118,7 @@ pub(crate) fn data_dir() -> Result<PathBuf> {
     Ok(base.join(env!("CARGO_CRATE_NAME")))
 }
 
+/// Build a Last.fm client, allowing `RUSTFM_API_URL` to override the endpoint.
 pub(crate) fn lastfm_client(api_key: &str) -> Result<LastFmClient> {
     match env::var("RUSTFM_API_URL") {
         Ok(url) if !url.is_empty() => LastFmClient::with_base_url(api_key, url),
@@ -115,6 +126,7 @@ pub(crate) fn lastfm_client(api_key: &str) -> Result<LastFmClient> {
     }
 }
 
+/// Initialize the selected storage backend and close its pool cleanly.
 pub(crate) async fn ensure_storage_ready(config: &Config, data_dir: &Path) -> Result<()> {
     let storage = Storage::new(config.storage_format.clone(), data_dir);
     let result = storage.ensure_ready().await;

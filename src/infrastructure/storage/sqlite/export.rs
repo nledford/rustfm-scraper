@@ -1,3 +1,4 @@
+//! SQLite implementations of the export source and ledger ports.
 use std::collections::HashSet;
 
 use anyhow::Result;
