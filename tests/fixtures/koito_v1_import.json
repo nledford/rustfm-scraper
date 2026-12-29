@@ -1,0 +1,89 @@
+{
+  "exported_at": "2023-11-14T22:15:00Z",
+  "listens": [
+    {
+      "album": {
+        "aliases": [
+          {
+            "alias": "Album",
+            "is_primary": true,
+            "source": "Canonical"
+          }
+        ],
+        "image_url": "",
+        "mbid": "22222222-2222-2222-2222-222222222222",
+        "various_artists": false
+      },
+      "artists": [
+        {
+          "aliases": [
+            {
+              "alias": "Artist",
+              "is_primary": true,
+              "source": "Canonical"
+            }
+          ],
+          "image_url": "",
+          "is_primary": true,
+          "mbid": "11111111-1111-1111-1111-111111111111"
+        }
+      ],
+      "client": "rustfm-scraper/1.0.4",
+      "listened_at": "1970-01-01T00:01:40Z",
+      "track": {
+        "aliases": [
+          {
+            "alias": "First",
+            "is_primary": true,
+            "source": "Canonical"
+          }
+        ],
+        "duration": 0,
+        "mbid": null
+      }
+    },
+    {
+      "album": {
+        "aliases": [
+          {
+            "alias": "Unknown Album",
+            "is_primary": true,
+            "source": "Canonical"
+          }
+        ],
+        "image_url": "",
+        "mbid": null,
+        "various_artists": false
+      },
+      "artists": [
+        {
+          "aliases": [
+            {
+              "alias": "Artist",
+              "is_primary": true,
+              "source": "Canonical"
+            }
+          ],
+          "image_url": "",
+          "is_primary": true,
+          "mbid": "11111111-1111-1111-1111-111111111111"
+        }
+      ],
+      "client": "rustfm-scraper/1.0.4",
+      "listened_at": "1970-01-01T00:03:20Z",
+      "track": {
+        "aliases": [
+          {
+            "alias": "Second",
+            "is_primary": true,
+            "source": "Canonical"
+          }
+        ],
+        "duration": 0,
+        "mbid": "33333333-3333-3333-3333-333333333333"
+      }
+    }
+  ],
+  "user": "tester",
+  "version": "1"
+}

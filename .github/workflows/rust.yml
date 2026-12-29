@@ -30,11 +30,18 @@ jobs:
       - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: just
-      - name: Check formatting
-        run: just fmt-check
-      - name: Lint
-        run: just lint
-      - name: Check module boundaries
-        run: just check-boundaries
-      - name: Test
-        run: just test
+      - name: Verify (fmt, lint, architecture, tests, BDD)
+        run: just verify
+
+
+  msrv:
+    name: msrv
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install MSRV toolchain
+        run: rustup toolchain install 1.94.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Check MSRV build
+        run: cargo +1.94.0 check --locked --all-targets

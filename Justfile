@@ -12,7 +12,7 @@ release:
 
 # Type-check the library, binary, and tests
 check:
-    cargo check --all-targets
+    cargo check --locked --all-targets
 
 # Format the code
 fmt:
@@ -24,22 +24,34 @@ fmt-check:
 
 # Run clippy on all targets, treating warnings as errors
 lint:
-    cargo clippy --all-targets -- -D warnings
+    cargo clippy --locked --all-targets -- -D warnings
 
 # Run the test suite, optionally filtered
 test *filter:
-    cargo test {{filter}}
+    cargo test --locked {{filter}}
 
 # Run the BDD acceptance scenarios
 test-bdd:
-    cargo test --test acceptance
+    cargo test --locked --test acceptance
 
 # Check the hexagonal dependency rules
 check-boundaries:
-    cargo test --test architecture
+    cargo test --locked --test architecture
 
 # Run the checks CI requires
 verify: fmt-check lint check-boundaries test
+
+# Check the declared minimum supported Rust version
+msrv:
+    cargo +1.94.0 check --locked --all-targets
+
+# Run bounded property-based tests
+test-property:
+    cargo test --locked --test properties
+
+# Run scoped mutation testing; see .cargo/mutants.toml
+mutants:
+    cargo mutants --config .cargo/mutants.toml -- --lib --test domain --test export_engine --test fetch_history --test properties
 
 # Alias for verify
 ci: verify

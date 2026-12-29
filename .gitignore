@@ -13,3 +13,6 @@
 *.db-shm
 *.db-wal
 *.log
+
+# committed test fixtures
+!tests/fixtures/*.json

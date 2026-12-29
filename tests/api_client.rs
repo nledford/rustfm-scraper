@@ -108,15 +108,50 @@ impl Drop for MockServer {
     }
 }
 
+fn read_request(stream: &mut TcpStream) -> std::io::Result<String> {
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut request = Vec::new();
+    let mut buffer = [0_u8; 4096];
+    let header_end = loop {
+        let read = stream.read(&mut buffer)?;
+        if read == 0 {
+            break request
+                .windows(4)
+                .position(|window| window == b"\r\n\r\n")
+                .unwrap_or(request.len());
+        }
+        request.extend_from_slice(&buffer[..read]);
+        if let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+            break end;
+        }
+    };
+    let headers = String::from_utf8_lossy(&request[..header_end]);
+    let content_length = headers
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find_map(|(name, value)| {
+            name.eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse::<usize>().ok())
+                .flatten()
+        })
+        .unwrap_or(0);
+    while request.len() < header_end + 4 + content_length {
+        let read = stream.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        request.extend_from_slice(&buffer[..read]);
+    }
+    Ok(String::from_utf8_lossy(&request).to_string())
+}
+
 fn handle_connection(
     stream: &mut TcpStream,
     requests: &Arc<Mutex<Vec<String>>>,
     count: &Arc<AtomicUsize>,
     responses: &Arc<Mutex<VecDeque<MockResponse>>>,
 ) -> std::io::Result<()> {
-    let mut buffer = [0_u8; 16_384];
-    let read = stream.read(&mut buffer)?;
-    let request = String::from_utf8_lossy(&buffer[..read]).to_string();
+    let request = read_request(stream)?;
     requests.lock().unwrap().push(request);
     count.fetch_add(1, Ordering::Relaxed);
     let response = responses

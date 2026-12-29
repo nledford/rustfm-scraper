@@ -29,13 +29,22 @@ impl<W: Write> ConsoleReporter<W> {
 }
 
 fn system_locale() -> Locale {
-    let system_locale = SystemLocale::default()
-        .expect("Error retrieving system locale")
-        .name()[..2]
-        .trim()
-        .to_lowercase();
+    SystemLocale::default()
+        .ok()
+        .map(|system_locale| locale_from_name(system_locale.name()))
+        .unwrap_or(Locale::en)
+}
 
-    Locale::from_name(system_locale).unwrap_or(Locale::en)
+fn locale_from_name(name: &str) -> Locale {
+    let prefix = name
+        .split(['_', '-', '.'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    prefix
+        .get(..2)
+        .and_then(|language| Locale::from_name(language).ok())
+        .unwrap_or(Locale::en)
 }
 
 impl<W: Write> Reporter for ConsoleReporter<W> {
@@ -211,5 +220,19 @@ impl<W: Write> Reporter for ConsoleReporter<W> {
                 failed.to_formatted_string(&self.locale)
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locale_names_fall_back_safely_for_short_and_unknown_values() {
+        assert_eq!(locale_from_name("C"), Locale::en);
+        assert_eq!(locale_from_name("en_US.UTF-8"), Locale::en);
+        assert_eq!(locale_from_name("fr_FR"), Locale::fr);
+        assert_eq!(locale_from_name("not-a-real-locale"), Locale::en);
+        assert_eq!(locale_from_name(""), Locale::en);
     }
 }

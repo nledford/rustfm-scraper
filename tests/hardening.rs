@@ -77,11 +77,11 @@ async fn sqlite_enforces_foreign_keys_checks_and_partial_indexes() {
     assert!(mbid_check.is_err());
 
     let bad_source = sqlx::query(
-        "INSERT INTO fetch_runs (source, started_at, finished_at, status, tracks_seen, tracks_added) VALUES ('lastfm', 1, 2, 'succeeded', 0, 0)",
+        "INSERT INTO fetch_runs (source, started_at, finished_at, status, tracks_seen, tracks_added) VALUES ('spotify', 1, 2, 'succeeded', 0, 0)",
     )
     .execute(&pool)
     .await;
-    assert!(bad_source.is_ok());
+    assert!(bad_source.is_err());
     let invalid_counts = sqlx::query(
         "INSERT INTO fetch_runs (source, started_at, finished_at, status, tracks_seen, tracks_added) VALUES ('lastfm', 1, 2, 'succeeded', 1, 2)",
     )
@@ -261,4 +261,120 @@ fn config_file_and_parent_directory_are_private() {
         fs::metadata(&path).unwrap().permissions().mode() & 0o777,
         0o600
     );
+}
+
+#[tokio::test]
+async fn sqlite_export_ledger_enforces_status_counts_and_uniqueness() {
+    let dir = TempDir::new();
+    let store = SqliteStore::new(&dir.path);
+    store.ensure_ready().await.unwrap();
+    store
+        .append(std::slice::from_ref(&scrobble(100, "Track")), None)
+        .await
+        .unwrap();
+    let pool = store.pool().await.unwrap();
+    let scrobble_id: i64 = sqlx::query_scalar("SELECT id FROM scrobbles LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    let valid_run = sqlx::query(
+        "INSERT INTO export_runs (destination, destination_account, mode, status, started_at, finished_at, items_seen, items_sent)
+         VALUES ('test', 'account', 'full', 'succeeded', 1, 2, 1, 1)",
+    )
+    .execute(&pool)
+    .await;
+    assert!(valid_run.is_ok());
+    let invalid_run = sqlx::query(
+        "INSERT INTO export_runs (destination, destination_account, mode, status, started_at, finished_at, items_seen, items_sent)
+         VALUES ('test', 'account', 'full', 'succeeded', 1, 2, 1, 2)",
+    )
+    .execute(&pool)
+    .await;
+    assert!(invalid_run.is_err());
+
+    let invalid_item = sqlx::query(
+        "INSERT INTO export_items (destination, destination_account, source_scrobble_id, status, updated_at)
+         VALUES ('test', 'account', ?1, 'unknown', 1)",
+    )
+    .bind(scrobble_id)
+    .execute(&pool)
+    .await;
+    assert!(invalid_item.is_err());
+
+    sqlx::query(
+        "INSERT INTO export_items (destination, destination_account, source_scrobble_id, status, updated_at, sent_at)
+         VALUES ('test', 'account', ?1, 'sent', 1, 1)",
+    )
+    .bind(scrobble_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let duplicate = sqlx::query(
+        "INSERT INTO export_items (destination, destination_account, source_scrobble_id, status, updated_at, sent_at)
+         VALUES ('test', 'account', ?1, 'sent', 1, 1)",
+    )
+    .bind(scrobble_id)
+    .execute(&pool)
+    .await;
+    assert!(duplicate.is_err());
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn export_readers_reject_malformed_rows_versions_and_fields() {
+    let dir = TempDir::new();
+    let header = "schema_version,timestamp_utc,title,artist,album,track_mbid,artist_mbid,album_mbid,track_url,artist_url,album_url,track_loved,track_loved_observed_at_utc,source,fetched_at_utc";
+    let csv = CsvStore::new(&dir.path);
+    for row in [
+        "2,100,Track,Artist,Album,,,,,,,false,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z",
+        "1,not-a-timestamp,Track,Artist,Album,,,,,,,false,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z",
+        "1,100,Track,Artist,Album,not-a-mbid,,,,,,false,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z",
+    ] {
+        fs::write(csv.path(), format!("{header}\n{row}\n")).unwrap();
+        assert!(
+            csv.load().await.is_err(),
+            "CSV row should be rejected: {row}"
+        );
+    }
+
+    let json = JsonStore::new(&dir.path);
+    let valid = serde_json::json!({
+        "schema_version": 1,
+        "scrobbles": [{
+            "schema_version": 1,
+            "timestamp_utc": 100,
+            "title": "Track",
+            "artist": "Artist",
+            "album": null,
+            "track_mbid": null,
+            "artist_mbid": null,
+            "album_mbid": null,
+            "track_url": null,
+            "artist_url": null,
+            "album_url": null,
+            "track_loved": null,
+            "track_loved_observed_at_utc": null,
+            "source": "lastfm",
+            "fetched_at_utc": "1970-01-01T00:01:40Z"
+        }]
+    });
+    let mut bad_version = valid.clone();
+    bad_version["scrobbles"][0]["schema_version"] = serde_json::json!(2);
+    let mut bad_timestamp = valid.clone();
+    bad_timestamp["scrobbles"][0]["fetched_at_utc"] = serde_json::json!("not-a-timestamp");
+    let mut bad_mbid = valid.clone();
+    bad_mbid["scrobbles"][0]["track_mbid"] = serde_json::json!("not-a-mbid");
+    for payload in [
+        serde_json::json!("{not json"),
+        bad_version,
+        bad_timestamp,
+        bad_mbid,
+    ] {
+        fs::write(json.path(), serde_json::to_string(&payload).unwrap()).unwrap();
+        assert!(
+            json.load().await.is_err(),
+            "JSON payload should be rejected: {payload}"
+        );
+    }
 }
