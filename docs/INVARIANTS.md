@@ -17,6 +17,8 @@ These rules are non-negotiable. A change that touches one updates the test that 
 | I11 | Scrobbles are immutable events; append is incremental and transactional, preserving duplicate protection `(track_id, scrobbled_at)` and first-observation provenance. | `tests/migrations.rs`, `tests/catalog.rs`, `tests/fetch_history.rs` |
 | I12 | Export is one-way; local SQLite remains authoritative. Completed export items are skipped on resume unless `--fresh`; a successful batch is acknowledged only after destination acceptance; dry-run performs no destination or ledger writes. | `tests/export.rs`, `features/cli/export.feature`, `application::export` |
 | I13 | Destination secrets are never stored in SQLite, history exports, or logs; destination adapters own transport/mapping, while the application owns selection, ledger state, and reporting. | `tests/export.rs`, `tests/architecture.rs` (destination adapter checks), `infrastructure::destinations` |
+| I14 | Catalog merges preserve sent/failed export ledger state for the surviving scrobble; deleting a merged-away scrobble must not cause a completed export to be repeated. | `tests/export.rs` (`catalog_merge_preserves_sent_export_ledger_state`), `merge_track` |
+| I15 | teal.fm record keys are valid deterministic 13-character TID-shaped keys and publication uses idempotent `putRecord` so retries/resumes do not duplicate records. | `tests/export.rs` (`teal_destination_writes_fm_teal_feed_play_records`), `infrastructure::destinations::teal` |
 
 ## Storage and data
 
