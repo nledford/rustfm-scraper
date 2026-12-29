@@ -1,0 +1,15 @@
+[book]
+title = "rustfm-scraper"
+description = "Scrape Last.fm listening history and export it to Koito or teal.fm"
+authors = ["Nathaniel Ledford"]
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "book"
+
+[output.html]
+default-theme = "ayu"
+site-url = "/rustfm-scraper/"
+git-repository-url = "https://github.com/nledford/rustfm-scraper"
+edit-url-template = "https://github.com/nledford/rustfm-scraper/edit/main/docs/{path}"
