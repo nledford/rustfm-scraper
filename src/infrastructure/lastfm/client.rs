@@ -3,17 +3,14 @@ use std::time::Duration;
 use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
 use futures::stream::{self, StreamExt, TryStreamExt};
-use jiff::tz::TimeZone;
 use reqwest::Client;
 
-use crate::application::ports::MusicSource;
-use crate::domain::{Scrobble, UserProfile};
+use crate::application::ports::{FetchedTracks, MusicSource};
+use crate::domain::UserProfile;
 use crate::infrastructure::lastfm::dto::recent_tracks::{Attr, RecentTracksResponse, Track};
 use crate::infrastructure::lastfm::dto::user::UserResponse;
 use crate::infrastructure::lastfm::dto::{ApiResponse, ErrorResponse};
-use crate::infrastructure::lastfm::mapping::{
-    scrobble_from_track_in_time_zone, user_profile_from_user,
-};
+use crate::infrastructure::lastfm::mapping::{scrobble_from_track, user_profile_from_user};
 
 const API_URL: &str = "https://ws.audioscrobbler.com/2.0/";
 const PARALLEL_REQUESTS: usize = 50;
@@ -145,12 +142,15 @@ impl MusicSource for LastFmClient {
         limit: i32,
         from: i64,
         to: i64,
-    ) -> Result<Vec<Scrobble>> {
+        fetched_at_utc: i64,
+    ) -> Result<FetchedTracks> {
         let metadata = self
             .fetch_tracks_metadata(user, page, limit, from, to)
             .await?;
+        let total_pages = metadata.total_pages()?;
+        let reported_total = metadata.total_tracks()?;
 
-        let urls: Vec<String> = (1..=metadata.total_pages())
+        let urls: Vec<String> = (1..=total_pages)
             .map(|p| self.recent_tracks_url(user, p, limit, from, to))
             .collect();
 
@@ -164,11 +164,17 @@ impl MusicSource for LastFmClient {
             .filter(|track| !track.now_playing())
             .collect();
 
-        let time_zone = TimeZone::system();
-        tracks
+        let scrobbles = tracks
             .iter()
-            .map(|track| scrobble_from_track_in_time_zone(track, &time_zone))
-            .collect()
+            .map(|track| scrobble_from_track(track, fetched_at_utc))
+            .collect::<Result<Vec<_>>>()?;
+
+        Ok(FetchedTracks {
+            scrobbles,
+            pages_fetched: total_pages as u32,
+            reported_total: Some(reported_total),
+            reported_total_pages: Some(i64::from(total_pages)),
+        })
     }
 }
 

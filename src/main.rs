@@ -1,16 +1,16 @@
 use std::env;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 
-use rustfm_scraper::application::config::Config;
 use rustfm_scraper::application::ports::{ConfigStore, ScrobbleStore};
 use rustfm_scraper::application::{CalculateStats, FetchHistory};
 use rustfm_scraper::cli::config::ConfigSubCommand;
 use rustfm_scraper::cli::presentation::ConsoleReporter;
 use rustfm_scraper::cli::{Opts, SubCommand};
+use rustfm_scraper::infrastructure::calendar::SystemCalendar;
 use rustfm_scraper::infrastructure::clock::SystemClock;
 use rustfm_scraper::infrastructure::config::FileConfigStore;
 use rustfm_scraper::infrastructure::lastfm::LastFmClient;
@@ -29,7 +29,7 @@ fn main() -> Result<()> {
 async fn run() -> Result<()> {
     let opts = Opts::parse();
     let config_store = FileConfigStore::default_path()?;
-    let data_dir = env::current_dir()?;
+    let data_dir = data_dir()?;
 
     let (config, created) = {
         let mut input = io::stdin().lock();
@@ -77,24 +77,38 @@ async fn run() -> Result<()> {
             let mut reporter = ConsoleReporter::new(io::stdout());
             let request = rustfm_scraper::cli::fetch::request(f, &config);
 
-            FetchHistory::new(&music_source, &storage, &clock)
+            let result = FetchHistory::new(&music_source, &storage, &clock)
                 .execute(request, &mut reporter)
-                .await?;
+                .await;
+            storage.close().await?;
+            result?;
         }
-        SubCommand::Stats(s) => {
-            let username = s.username.unwrap_or(config.default_username.clone());
+        SubCommand::Stats(_) => {
             let storage = Storage::new(config.storage_format, &data_dir);
+            let calendar = SystemCalendar::from_env()?;
             let mut reporter = ConsoleReporter::new(io::stdout());
 
-            CalculateStats::new(&storage)
-                .execute(&username, &mut reporter)
-                .await?;
+            let result = CalculateStats::new(&storage, &calendar)
+                .execute(&config.default_username, &mut reporter)
+                .await;
+            storage.close().await?;
+            result?;
         }
     }
 
     println!("\nDone!");
 
     Ok(())
+}
+
+fn data_dir() -> Result<PathBuf> {
+    if let Ok(path) = env::var("RUSTFM_DATA_DIR")
+        && !path.trim().is_empty()
+    {
+        return Ok(PathBuf::from(path));
+    }
+    let base = dirs::data_dir().context("Could not determine data directory")?;
+    Ok(base.join(env!("CARGO_CRATE_NAME")))
 }
 
 fn lastfm_client(api_key: &str) -> Result<LastFmClient> {
@@ -104,8 +118,12 @@ fn lastfm_client(api_key: &str) -> Result<LastFmClient> {
     }
 }
 
-async fn ensure_storage_ready(config: &Config, data_dir: &Path) -> Result<()> {
-    Storage::new(config.storage_format.clone(), data_dir)
-        .ensure_ready(&config.default_username)
-        .await
+async fn ensure_storage_ready(
+    config: &rustfm_scraper::application::config::Config,
+    data_dir: &std::path::Path,
+) -> Result<()> {
+    let storage = Storage::new(config.storage_format.clone(), data_dir);
+    let result = storage.ensure_ready().await;
+    storage.close().await?;
+    result
 }

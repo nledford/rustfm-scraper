@@ -25,6 +25,7 @@ serde = { version = "1.0.230", features = [ "derive" ] }
 serde_json = "1.0.157"
 sqlx = { version = "0.9.1", features = [ "runtime-tokio", "tls-none", "sqlite" ] }
 tokio = { version = "1.55.1", features = [ "full" ] }
+unicode-normalization = "0.1.26"
 
 [dev-dependencies]
 assert_cmd = "2.2.2"

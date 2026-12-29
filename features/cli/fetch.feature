@@ -8,8 +8,8 @@ Feature: Fetch listening history
     When the owner runs "fetch"
     Then the command succeeds
     And the output contains "2 scrobbles saved."
-    And the file "tester.csv" exists
-    And the file "tester.csv" contains "First"
+    And the file "rustfm-scraper.csv" exists
+    And the file "rustfm-scraper.csv" contains "First"
 
   Scenario: Fetch scrobbles to a JSON file
     Given a saved configuration for "tester" using JSON with API key "secret-key"
@@ -17,8 +17,8 @@ Feature: Fetch listening history
     When the owner runs "fetch"
     Then the command succeeds
     And the output contains "2 scrobbles saved."
-    And the file "tester.json" exists
-    And the file "tester.json" contains "First"
+    And the file "rustfm-scraper.json" exists
+    And the file "rustfm-scraper.json" contains "First"
 
   Scenario: Fetch scrobbles to a SQLite database
     Given a saved configuration for "tester" using Sqlite with API key "secret-key"
@@ -26,7 +26,7 @@ Feature: Fetch listening history
     When the owner runs "fetch"
     Then the command succeeds
     And the output contains "2 scrobbles saved."
-    And the file "tester.db" exists
+    And the file "rustfm-scraper.db" exists
 
   Scenario: Fetch with no new tracks
     Given a saved configuration for "tester" using CSV with API key "secret-key"
@@ -34,4 +34,4 @@ Feature: Fetch listening history
     When the owner runs "fetch"
     Then the command succeeds
     And the output contains "No new tracks were retrieved from Last.fm"
-    And the file "tester.csv" does not exist
+    And the file "rustfm-scraper.csv" does not exist

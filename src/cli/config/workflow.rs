@@ -116,10 +116,6 @@ fn prompt_api_key(reader: &mut impl BufRead, writer: &mut impl Write) -> Result<
 
 fn prompt_username(reader: &mut impl BufRead, writer: &mut impl Write) -> Result<String> {
     writeln!(writer, "Enter your Last.fm username:")?;
-    writeln!(
-        writer,
-        "(You can retrieve the listening history for a different Last.fm user with the `-u` flag.)"
-    )?;
     read_line(reader)
 }
 

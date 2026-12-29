@@ -39,7 +39,7 @@ Several agents may share the checkout:
 | `cargo clippy --all-targets -- -D warnings` | Lint every target; warnings are errors |
 | `cargo test` | Run the test suite |
 | `cargo build --release` | Build the release binary |
-| `cargo run -- <command>` | Run locally, for example `cargo run -- fetch -u <username>` |
+| `cargo run -- <command>` | Run locally, for example `cargo run -- fetch` |
 
 Run the CLI against a temporary working directory and temporary config directory (`XDG_CONFIG_HOME`, `HOME`) so tests and manual checks do not read or overwrite the maintainer's real files. Never run `fetch` against the real Last.fm API in automated tests.
 
@@ -66,7 +66,7 @@ The repository also has a `Makefile.toml` with cargo-make tasks (`cargo make bui
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | Ubiquitous language for code, scenarios, and docs |
 | [docs/INVARIANTS.md](docs/INVARIANTS.md) | Non-negotiable rules and the tests that prove them |
 | [docs/SCHEMA.md](docs/SCHEMA.md) | Target fresh single-user SQLite schema, identity policy, and migration plan |
-| [migrations/](migrations/) | SQLite schema and views |
+| [migrations/](migrations/) | Fresh SQLite schema migration |
 | [tests/tests.rs](tests/tests.rs) | Integration tests |
 
 Keep these files true when behavior changes. Update `README.md` when a user-visible command, flag, storage format, or output changes.
@@ -90,9 +90,10 @@ Keep these files true when behavior changes. Update `README.md` when a user-visi
 Application data paths:
 
 - Config: `dirs::config_dir()/rustfm_scraper/config.json`
-- Scrobbles: `<username>.csv`, `<username>.json`, or `<username>.db` in the current working directory
+- Data: `dirs::data_dir()/rustfm_scraper/` by default, overridden by `RUSTFM_DATA_DIR` for portable backups/tests
+- Files: `rustfm-scraper.db`, `rustfm-scraper.csv`, or `rustfm-scraper.json`; paths are not derived from usernames or the current working directory
 
-SQLite migrations are embedded with `sqlx::migrate!("./migrations")` in `src/infrastructure/storage/sqlite.rs`. When adding a migration, add the file under `migrations/` with a timestamped name; `sqlx` discovers and orders it automatically. Do not reintroduce the `sqlx` CLI requirement.
+SQLite migrations are embedded with `sqlx::migrate!("./migrations")` in `src/infrastructure/storage/sqlite.rs`. The fresh schema starts at `migrations/0001_initial_schema.sql`; legacy baselining and old migration compatibility are intentionally removed. Do not reintroduce the `sqlx` CLI requirement. `RUSTFM_TIMEZONE` overrides the system timezone used by the `Calendar` port.
 
 ## How to work: BDD, DDD and TDD
 

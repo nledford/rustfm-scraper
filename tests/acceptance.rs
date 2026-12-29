@@ -111,7 +111,11 @@ fn recent_tracks_json(scrobbles: usize) -> String {
         .map(|index| {
             let timestamp = 1_609_502_400_i64 + index as i64 * 86_400;
             let title = if index == 0 { "First" } else { "Second" };
-            let mbid = if index == 0 { "mbid-1" } else { "" };
+            let mbid = if index == 0 {
+                "11111111-1111-1111-1111-111111111111"
+            } else {
+                ""
+            };
             serde_json::json!({
                 "artist": { "url": "", "mbid": "", "name": "Artist" },
                 "album": { "mbid": "", "#text": "Album" },
@@ -206,6 +210,8 @@ impl CliWorld {
             .current_dir(&self.work_dir)
             .env("XDG_CONFIG_HOME", &self.config_home)
             .env("HOME", self.root.join("home"))
+            .env("RUSTFM_DATA_DIR", &self.work_dir)
+            .env("RUSTFM_TIMEZONE", "UTC")
             .env_remove("RUSTFM_API_URL");
         if let Some(server) = &self.server {
             command.env("RUSTFM_API_URL", &server.url);
@@ -225,32 +231,53 @@ impl Drop for CliWorld {
 }
 
 fn write_json_scrobbles(path: &Path) {
-    let scrobbles = serde_json::json!([
-        {
-            "title": "First",
-            "artist": "Artist",
-            "album": "Album",
-            "loved": false,
-            "datetime_local": "2021-01-01T12:00:00+00:00",
-            "timestamp_utc": 1_609_502_400_i64
-        },
-        {
-            "title": "Second",
-            "artist": "Artist",
-            "album": "Album",
-            "loved": true,
-            "datetime_local": "2021-01-10T12:00:00+00:00",
-            "timestamp_utc": 1_610_280_000_i64
-        }
-    ]);
-    fs::write(path, serde_json::to_string_pretty(&scrobbles).unwrap()).unwrap();
+    let export = serde_json::json!({
+        "schema_version": 1,
+        "scrobbles": [
+            {
+                "schema_version": 1,
+                "timestamp_utc": 1_609_502_400_i64,
+                "title": "First",
+                "artist": "Artist",
+                "album": "Album",
+                "track_mbid": null,
+                "artist_mbid": null,
+                "album_mbid": null,
+                "track_url": null,
+                "artist_url": null,
+                "album_url": null,
+                "track_loved": false,
+                "track_loved_observed_at_utc": "2021-01-10T12:00:00Z",
+                "source": "lastfm",
+                "fetched_at_utc": "2021-01-10T12:00:00Z"
+            },
+            {
+                "schema_version": 1,
+                "timestamp_utc": 1_610_280_000_i64,
+                "title": "Second",
+                "artist": "Artist",
+                "album": "Album",
+                "track_mbid": null,
+                "artist_mbid": null,
+                "album_mbid": null,
+                "track_url": null,
+                "artist_url": null,
+                "album_url": null,
+                "track_loved": true,
+                "track_loved_observed_at_utc": "2021-01-10T12:00:00Z",
+                "source": "lastfm",
+                "fetched_at_utc": "2021-01-10T12:00:00Z"
+            }
+        ]
+    });
+    fs::write(path, serde_json::to_string_pretty(&export).unwrap()).unwrap();
 }
 
 fn write_csv_scrobbles(path: &Path) {
     let csv = "\
-title,artist,album,loved,datetime_local,timestamp_utc
-First,Artist,Album,false,2021-01-01T12:00:00+00:00,1609502400
-Second,Artist,Album,true,2021-01-10T12:00:00+00:00,1610280000
+schema_version,timestamp_utc,title,artist,album,track_mbid,artist_mbid,album_mbid,track_url,artist_url,album_url,track_loved,track_loved_observed_at_utc,source,fetched_at_utc
+1,1609502400,First,Artist,Album,,,,,,,false,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z
+1,1610280000,Second,Artist,Album,,,,,,,true,2021-01-10T12:00:00Z,lastfm,2021-01-10T12:00:00Z
 ";
     fs::write(path, csv).unwrap();
 }
@@ -265,7 +292,7 @@ fn saved_json_scrobbles(world: &mut CliWorld, filename: String, _count: usize) {
     write_json_scrobbles(&world.work_dir.join(filename));
 }
 
-#[given(expr = "an older CSV scrobbles file {string} with {int} scrobbles in January 2021")]
+#[given(expr = "a saved CSV scrobbles file {string} with {int} scrobbles in January 2021")]
 fn saved_csv_scrobbles(world: &mut CliWorld, filename: String, _count: usize) {
     write_csv_scrobbles(&world.work_dir.join(filename));
 }

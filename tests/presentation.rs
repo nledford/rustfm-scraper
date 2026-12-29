@@ -1,19 +1,28 @@
+use jiff::tz::TimeZone;
 use num_format::Locale;
 
 use rustfm_scraper::application::ports::{Reporter, StorageKind};
 use rustfm_scraper::cli::presentation::ConsoleReporter;
-use rustfm_scraper::domain::{Scrobble, Stats, UserProfile};
+use rustfm_scraper::domain::{Scrobble, ScrobbleSeed, Stats, UserProfile};
 
 fn scrobble(timestamp_utc: i64) -> Scrobble {
-    Scrobble {
+    Scrobble::new(ScrobbleSeed {
         title: "Track".into(),
         artist: "Artist".into(),
-        album: "Album".into(),
-        loved: false,
+        album: Some("Album".into()),
+        track_mbid: None,
+        artist_mbid: None,
+        album_mbid: None,
+        track_url: None,
+        artist_url: None,
+        album_url: None,
+        loved: Some(false),
+        loved_observed_at: Some(timestamp_utc),
         timestamp_utc,
-        local_date: jiff::civil::date(2021, 1, 1),
-        mbid: None,
-    }
+        source: "lastfm".into(),
+        fetched_at_utc: timestamp_utc,
+    })
+    .unwrap()
 }
 
 #[test]
@@ -22,8 +31,11 @@ fn presenter_formats_profile_and_storage_messages() {
 
     reporter
         .profile(&UserProfile {
+            lastfm_id: Some("42".into()),
             name: "tester".into(),
             play_count: 1_234,
+            profile_url: Some("https://example.invalid/tester".into()),
+            registered_at: Some(1),
         })
         .unwrap();
     reporter
@@ -60,9 +72,21 @@ fn presenter_formats_save_counts_and_mismatch() {
 }
 
 #[test]
-fn presenter_formats_stats_with_locale() {
+fn presenter_formats_missing_stats_and_stats_with_locale() {
     let mut reporter = ConsoleReporter::with_locale(Vec::new(), Locale::en);
-    let stats = Stats::new(&[scrobble(1_609_502_400), scrobble(1_610_280_000)]);
+    reporter
+        .no_saved_file("tester")
+        .expect("writing to a Vec cannot fail");
+
+    let output = String::from_utf8(reporter.into_inner()).unwrap();
+    assert!(output.contains("No file for `tester` exists. Stats cannot be calculated."));
+
+    let mut reporter = ConsoleReporter::with_locale(Vec::new(), Locale::en);
+    let stats = Stats::new(
+        &[scrobble(1_609_502_400), scrobble(1_610_280_000)],
+        &TimeZone::UTC,
+    )
+    .unwrap();
     reporter.stats(&stats).unwrap();
 
     let output = String::from_utf8(reporter.into_inner()).unwrap();
