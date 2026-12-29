@@ -31,6 +31,17 @@ The data directory contains `rustfm-scraper.db` (normalized single-account SQLit
 
 Listening history is retrieved from Last.fm. Data provided by [Last.fm](https://www.last.fm). Use of Last.fm data is subject to the [Last.fm API Terms of Service](https://www.last.fm/api/tos).
 
+## License
+
+The source code in this repository is dual-licensed under either of:
+
+- [MIT License](LICENSE)
+- [Apache License, Version 2.0](LICENSE-APACHE)
+
+You may choose either license for your use. Contributions are accepted under the same dual-license terms unless explicitly stated otherwise.
+
+The MIT and Apache-2.0 licenses cover this project's source code only. Last.fm data, API responses, listening history, and the Last.fm name or trademark are not covered by these licenses and remain subject to [Last.fm's terms](https://www.last.fm/api/tos).
+
 ## Development
 
 The project uses `just` for local commands and follows a hexagonal architecture with pure domain, application use cases, and infrastructure adapters. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMA.md](docs/SCHEMA.md), [docs/GLOSSARY.md](docs/GLOSSARY.md), and [docs/INVARIANTS.md](docs/INVARIANTS.md).
