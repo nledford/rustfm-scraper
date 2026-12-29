@@ -1,9 +1,8 @@
 name: Release artifacts
 
 on:
-  push:
-    tags:
-      - "v*"
+  # Releases are cut only by merging a release-plz release PR. The release-plz
+  # release job triggers this workflow via workflow_dispatch for the new tag.
   workflow_dispatch:
 
 permissions:

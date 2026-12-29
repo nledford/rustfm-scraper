@@ -71,6 +71,8 @@ Use SemVer pre-release identifiers:
 
 Configuration lives in `release-plz.toml`. The workflow is fork-safe (`github.repository_owner == 'nledford'`), uses `fetch-depth: 0`, pins action SHAs, and gives the release job only the permissions needed for publishing.
 
+**Release invariant:** there is exactly one release-cutting path. Merge a `release-plz` release PR on `main`; `release-plz` is the sole creator of version tags and GitHub Releases. Its release job then dispatches `.github/workflows/release.yml` to build artifacts and publish the container. `.github/workflows/release.yml` has no tag-push trigger, so manually pushing a tag cannot publish a second artifact set. Manual `workflow_dispatch` of `release.yml` is recovery-only for an existing `release-plz` tag.
+
 ### First crates.io release / authentication
 
 - crates.io trusted publishing requires an initial version to be published manually (or with a token) for the crate; configure trusted publishing for repository `nledford/rustfm-scraper` and workflow `release-plz.yml` afterward.
@@ -81,8 +83,8 @@ Configuration lives in `release-plz.toml`. The workflow is fork-safe (`github.re
 
 1. Confirm the release PR changes `Cargo.toml`/`Cargo.lock` to the intended version and `CHANGELOG.md` is accurate.
 2. Merge the release PR only after required checks and release review pass.
-3. Confirm `release-plz release` creates `vX.Y.Z` and the GitHub Release.
-4. Confirm the tag workflow `.github/workflows/release.yml` passes: verification, Linux/macOS/Windows binary matrices, GHCR multi-arch image, checksums, provenance, and release asset upload.
+3. Confirm `release-plz release` creates `vX.Y.Z`, the GitHub Release, and dispatches `.github/workflows/release.yml`.
+4. Confirm the dispatched artifact workflow passes: verification, Linux/macOS/Windows binary matrices, GHCR multi-arch image, checksums, provenance, and release asset upload.
 5. Verify `cargo install rustfm-scraper --version X.Y.Z --locked` in a clean environment.
 6. Verify `rustfm-scraper --version` reports `X.Y.Z`, archive/checksum contents are correct, and `docker run --rm ghcr.io/nledford/rustfm-scraper:X.Y.Z --version` succeeds.
 7. Download one artifact and verify its checksum/provenance; verify the container image digest and attestation.
@@ -90,7 +92,7 @@ Configuration lives in `release-plz.toml`. The workflow is fork-safe (`github.re
 
 ## Binary and container artifacts
 
-`.github/workflows/release.yml` runs on `v*` tags and publishes:
+`.github/workflows/release.yml` is dispatched by the `release-plz` release job for the new `vX.Y.Z` tag and publishes:
 
 - Linux `x86_64` tar.gz, macOS `x86_64`/`arm64` tar.gz, Windows `x86_64` zip; each includes the binary, README, LICENSE, and LICENSE-APACHE.
 - Per-artifact `.sha256` files and a combined `SHA256SUMS`.
