@@ -2,10 +2,7 @@ use clap::{Args, Subcommand};
 
 pub mod workflow;
 
-pub use workflow::{
-    ensure_sqlite_database, initialize_config, load_or_initialize_config, print_config,
-    update_config,
-};
+pub use workflow::{initialize_config, load_or_initialize_config, print_config, update_config};
 
 #[derive(Subcommand)]
 pub enum ConfigSubCommand {

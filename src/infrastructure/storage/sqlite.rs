@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -258,8 +258,4 @@ async fn apply_migrations(pool: &SqlitePool) -> Result<()> {
     baseline_legacy_database(&mut conn, &MIGRATOR).await?;
     MIGRATOR.run(&mut *conn).await?;
     Ok(())
-}
-
-pub fn database_path(data_dir: &Path, username: &str) -> PathBuf {
-    data_dir.join(format!("{username}.db"))
 }
