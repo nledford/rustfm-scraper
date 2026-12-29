@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `koito` | Koito v1 JSON import file | None for file output | Default transport; produces files for Koito's `config/import` directory. |
 | `koito --api-url <url>` | Koito ListenBrainz-compatible API | `RUSTFM_KOITO_API_KEY` | Uses `POST /apis/listenbrainz/1/submit-listens` with `listen_type: "import"`. |
-| `teal` | ATProto PDS `com.atproto.repo.putRecord` | `RUSTFM_TEAL_DID`, `RUSTFM_TEAL_PDS`, `RUSTFM_TEAL_ACCESS_TOKEN` (or `--did`/`--pds-url`) | Writes public `fm.teal.feed.play` records. `--yes` is required to publish. |
+| `teal` | ATProto PDS `com.atproto.repo.putRecord` | Browser OAuth via OS keyring by default; `RUSTFM_TEAL_ACCESS_TOKEN` overrides for CI/automation; `RUSTFM_TEAL_DID`/`RUSTFM_TEAL_PDS` or `--did`/`--pds-url` supply identity hints | Writes public `fm.teal.feed.play` records. `--yes` is required to publish. |
 
 Export currently requires the SQLite storage format (`config update`, select SQLite). CSV and JSON history files remain portable exports, but do not have the export ledger.
 
@@ -67,7 +67,9 @@ Each record uses `com.atproto.repo.putRecord` (create-or-update), with at most 2
 
 The `fm.teal.feed.play` lexicon is currently marked unreleased and subject to change; validate published records against the pinned lexicon fixtures when updating.
 
-**Credentials:** supply a current ATProto access token through `RUSTFM_TEAL_ACCESS_TOKEN`, plus DID/PDS through `RUSTFM_TEAL_DID`/`RUSTFM_TEAL_PDS` or CLI flags. The token is never stored in SQLite, config files, or output; environment credentials are read through the `CredentialStore` port. OAuth browser login and OS keyring storage are not yet wired into the CLI; use environment credentials for now.
+**Credentials:** interactive runs use ATProto OAuth with a PKCE loopback flow and the minimal `atproto repo:fm.teal.feed.play?action=create` scope. Pass `--did` or set `RUSTFM_TEAL_DID` as the login hint; the first non-dry-run export opens the browser and stores the DPoP-bound session in the OS keyring. No access token, refresh token, or DPoP key is written to SQLite, config files, or logs. Use `export teal --logout` to revoke and remove the stored session.
+
+For non-interactive/CI use, set `RUSTFM_TEAL_ACCESS_TOKEN` (plus DID/PDS as above); environment credentials take precedence over OAuth and are read through the `CredentialStore` port. If the OS keyring is unavailable, OAuth fails clearly instead of falling back to plaintext storage.
 
 ATProto records are public. The CLI requires `--yes` for a non-dry-run teal.fm export.
 
@@ -85,5 +87,5 @@ Completed (`sent`) items are skipped on later runs unless `--fresh` is used. A b
 - Export requires SQLite history and its ledger; CSV/JSON remain versioned history exports.
 - Local history does not store duration, ISRC, multiple artists, album artist, images, or historical loved state. Those fields are omitted rather than fabricated.
 - Koito file import is a manual copy/restart workflow; the API transport is available for direct delivery.
-- teal.fm OAuth login and OS keyring storage are future work; current credentials come from environment variables.
+- teal.fm OAuth login and OS keyring storage are implemented; environment credentials remain supported for automation and tests.
 - New destinations implement the `Destination` port in `src/infrastructure/destinations/` and must not write SQL, print output, or mutate the ledger directly.

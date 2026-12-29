@@ -18,7 +18,9 @@ clap = { version = "4.6.10", features = [ "derive" ] }
 csv = "1.4.0"
 dirs = "7.0.0"
 futures = "0.3.34"
+http = "1.4.0"
 httpdate = "1.0.3"
+jacquard = { version = "0.12.2", default-features = false, features = ["dns", "loopback"] }
 jiff = "1.1.1"
 num-format = { version = "0.4.4", features = [ "with-system-locale" ] }
 reqwest = { version = "0.13.6", features = [ "json" ] }
@@ -27,6 +29,15 @@ serde_json = "1.0.157"
 sqlx = { version = "0.9.1", features = [ "runtime-tokio", "tls-none", "sqlite" ] }
 tokio = { version = "1.55.1", features = [ "full" ] }
 unicode-normalization = "0.1.26"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["linux-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
