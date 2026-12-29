@@ -53,6 +53,8 @@ infrastructure / adapters    (Last.fm HTTP, CSV, JSON, SQLite, config, filesyste
 - SQLite migrations are embedded in the binary; no `sqlx` CLI or `DATABASE_URL` is required. Legacy databases are baselined by schema state and upgraded in place.
 - `RUSTFM_API_URL` overrides the Last.fm API base URL for offline tests; unset in production.
 
+The target fresh single-user schema (single-account database, normalized catalog, UTC-only events, provenance, and fresh migration plan) is specified in [SCHEMA.md](SCHEMA.md). Implementation is tracked under #61 and its subissues; until those land, the storage behavior above describes the current implementation.
+
 ## Related documents
 
 - [Glossary](GLOSSARY.md) — ubiquitous language
