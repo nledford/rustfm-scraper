@@ -21,7 +21,6 @@
 pub mod app;
 pub mod application;
 pub mod config;
-pub mod data;
 pub mod domain;
 pub mod infrastructure;
 pub mod utils;

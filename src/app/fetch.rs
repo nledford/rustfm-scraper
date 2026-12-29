@@ -1,15 +1,17 @@
+use std::path::Path;
+
 use anyhow::Result;
 use num_format::ToFormattedString;
 
 use crate::app::Fetch;
-use crate::application::ports::MusicSource;
+use crate::application::ports::{MusicSource, ScrobbleStore};
 use crate::config::{Config, StorageFormat};
-use crate::data::db;
 use crate::domain::{History, window};
 use crate::infrastructure::lastfm::LastFmClient;
-use crate::{data, utils};
+use crate::infrastructure::storage::Storage;
+use crate::utils;
 
-pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
+pub async fn fetch(f: Fetch, config: Config, data_dir: &Path) -> Result<()> {
     let username = f.username.unwrap_or(config.default_username.clone());
 
     println!("Fetching user profile `{}`...", username);
@@ -22,11 +24,8 @@ pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
         user.play_count.to_formatted_string(&utils::get_locale())
     );
 
-    let file_format = match config.storage_format {
-        StorageFormat::Csv => "csv",
-        StorageFormat::Json => "json",
-        StorageFormat::Sqlite => "db",
-    };
+    let store = Storage::new(config.storage_format.clone(), data_dir);
+    let is_sqlite = matches!(config.storage_format, StorageFormat::Sqlite);
 
     // Timestamp from sqlite database, if used
     let mut most_recent_timestamp: i64 = 0;
@@ -35,27 +34,25 @@ pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
     let mut saved_tracks = History::default();
 
     if !f.new_file {
-        if file_format == "db" {
-            let pool = db::get_sqlite_pool(&config.default_username).await?;
-            most_recent_timestamp = match db::get_most_recent_scrobble(&pool).await {
-                Ok(timestamp) => timestamp,
-                Err(_) => {
+        if is_sqlite {
+            match store.most_recent(&config.default_username).await? {
+                Some(timestamp) => most_recent_timestamp = timestamp + 10,
+                None => {
                     println!("Existing Sqlite database not found. Creating one now...");
-                    db::build_sqlite_database(&config.default_username).await?;
-                    0
+                    store.ensure_ready(&config.default_username).await?;
                 }
             }
         } else {
-            saved_tracks = match data::load_from_file(&user.name, file_format) {
-                Ok(saved_scrobbles) => saved_scrobbles,
-                Err(_) => {
+            saved_tracks = match store.load(&user.name).await? {
+                Some(saved_scrobbles) => saved_scrobbles,
+                None => {
                     println!(
                         "Existing file for `{}` not found. Creating new file...",
                         user.name
                     );
                     History::default()
                 }
-            }
+            };
         }
     }
 
@@ -94,7 +91,7 @@ pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
     let new_tracks_len = new_scrobbles.len();
     let new_history = History::new(new_scrobbles);
 
-    let new_total = if file_format != "db" {
+    let new_total = if !is_sqlite {
         if !saved_tracks.is_empty() {
             match new_tracks_len {
                 1 => println!("Saving one new track to existing file..."),
@@ -103,18 +100,15 @@ pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
                     new_tracks_len.to_formatted_string(&utils::get_locale())
                 ),
             }
-            data::append_to_file(
-                new_history.as_slice(),
-                &mut saved_tracks,
-                &user.name,
-                file_format,
-            )?
+            store
+                .append(&user.name, &mut saved_tracks, new_history.as_slice())
+                .await?
         } else {
             println!(
                 "Saving {} tracks to file...",
                 new_tracks_len.to_formatted_string(&utils::get_locale())
             );
-            data::save_to_file(new_history.as_slice(), &user.name, file_format)?
+            store.save(&user.name, &new_history).await?
         }
     } else {
         if most_recent_timestamp != 0 {
@@ -131,8 +125,13 @@ pub async fn fetch(f: Fetch, config: Config) -> Result<()> {
                 new_tracks_len.to_formatted_string(&utils::get_locale())
             );
         }
-        let pool = db::get_sqlite_pool(&config.default_username).await?;
-        db::insert_scrobbles(&new_history, &pool).await?
+        store
+            .append(
+                &config.default_username,
+                &mut saved_tracks,
+                new_history.as_slice(),
+            )
+            .await?
     };
 
     if new_total != user.play_count && !f.current_day {

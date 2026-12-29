@@ -2,9 +2,9 @@ use serde::Serialize;
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqliteConnectOptions;
 
-use rustfm_scraper::data::db;
-use rustfm_scraper::data::record::ScrobbleRecord;
+use rustfm_scraper::application::ports::ScrobbleStore;
 use rustfm_scraper::domain::{History, Scrobble};
+use rustfm_scraper::infrastructure::storage::{ScrobbleRecord, SqliteStore};
 
 #[derive(Serialize)]
 struct OldSavedScrobble<'a> {
@@ -77,12 +77,11 @@ fn saved_scrobble_backward_compatible_and_roundtrips() {
 async fn sqlite_migration_preserves_rows_and_stores_mbid() {
     let dir = std::env::temp_dir().join(format!("rfm-mbid-check-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let original = std::env::current_dir().unwrap();
-    std::env::set_current_dir(&dir).unwrap();
+    let store = SqliteStore::new(&dir);
 
     // Build an old database without the mbid column.
     let options = SqliteConnectOptions::new()
-        .filename("tester.db")
+        .filename(store.path("tester"))
         .create_if_missing(true);
     let pool = SqlitePool::connect_with(options).await.unwrap();
     sqlx::raw_sql(include_str!("../migrations/20210603134630_scrobbles.sql"))
@@ -104,19 +103,27 @@ async fn sqlite_migration_preserves_rows_and_stores_mbid() {
     pool.close().await;
 
     // Opening through the app migrates the existing database in place.
-    let pool = db::get_sqlite_pool("tester").await.unwrap();
+    let pool = store.pool("tester").await.unwrap();
     let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM scrobbles")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(count, 1);
+    pool.close().await;
 
     let history = History::new(vec![sample()]);
-    assert_eq!(db::insert_scrobbles(&history, &pool).await.unwrap(), 1);
+    let mut empty = History::default();
+    assert_eq!(
+        store
+            .append("tester", &mut empty, history.as_slice())
+            .await
+            .unwrap(),
+        2
+    );
 
     let rows: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT track, mbid FROM scrobbles ORDER BY timestamp_utc")
-            .fetch_all(&pool)
+            .fetch_all(&store.pool("tester").await.unwrap())
             .await
             .unwrap();
     assert_eq!(
@@ -128,16 +135,14 @@ async fn sqlite_migration_preserves_rows_and_stores_mbid() {
     );
 
     // New database creation includes the column.
-    db::build_sqlite_database("fresh").await.unwrap();
-    let fresh = db::get_sqlite_pool("fresh").await.unwrap();
+    store.ensure_ready("fresh").await.unwrap();
+    let fresh = store.pool("fresh").await.unwrap();
     let columns: Vec<(String,)> = sqlx::query_as("SELECT name FROM pragma_table_info('scrobbles')")
         .fetch_all(&fresh)
         .await
         .unwrap();
     assert!(columns.iter().any(|(name,)| name == "mbid"));
-
-    pool.close().await;
     fresh.close().await;
-    std::env::set_current_dir(original).unwrap();
+
     std::fs::remove_dir_all(dir).unwrap();
 }
