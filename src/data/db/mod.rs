@@ -3,15 +3,22 @@ use std::time::Duration;
 
 use anyhow::Result;
 use sqlx::SqlitePool;
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
+use sqlx::migrate::{Migrate, Migrator};
+use sqlx::sqlite::{
+    SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous,
+};
 
 use crate::domain::History;
 
-const FIRST_MIGRATION: &str = include_str!("../../../migrations/20210603134630_scrobbles.sql");
-const SECOND_MIGRATION: &str =
-    include_str!("../../../migrations/20210624134916_all_dates_view.sql");
-const MBID_MIGRATION: &str =
-    include_str!("../../../migrations/20251027172000_add_metabrainz_id.sql");
+/// Migrations shipped in releases before tracking was introduced. Existing
+/// databases may contain any prefix of these without a migration table, so
+/// their schema is baselined instead of re-running destructive SQL.
+const SCROBBLES_VERSION: i64 = 20210603134630;
+const ALL_DATES_VERSION: i64 = 20210624134916;
+const MBID_VERSION: i64 = 20251027172000;
+const MIGRATIONS_TABLE: &str = "_sqlx_migrations";
+
+static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 fn database_name(username: &str) -> String {
     format!("{}.db", username)
@@ -29,14 +36,68 @@ fn connect_options(database_name: &str) -> SqliteConnectOptions {
         .synchronous(SqliteSynchronous::Normal)
 }
 
-async fn apply_migrations(pool: &SqlitePool) -> Result<()> {
-    let columns: Vec<(String,)> = sqlx::query_as("SELECT name FROM pragma_table_info('scrobbles')")
-        .fetch_all(pool)
-        .await?;
+async fn schema_object_exists(
+    conn: &mut SqliteConnection,
+    object_type: &str,
+    name: &str,
+) -> Result<bool> {
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = ?1 AND name = ?2")
+            .bind(object_type)
+            .bind(name)
+            .fetch_one(&mut *conn)
+            .await?;
 
-    if !columns.iter().any(|(name,)| name == "mbid") {
-        sqlx::raw_sql(MBID_MIGRATION).execute(pool).await?;
+    Ok(count > 0)
+}
+
+async fn has_mbid_column(conn: &mut SqliteConnection) -> Result<bool> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM pragma_table_info('scrobbles') WHERE name = 'mbid'",
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(count > 0)
+}
+
+async fn baseline_legacy_database(conn: &mut SqliteConnection, migrator: &Migrator) -> Result<()> {
+    if schema_object_exists(&mut *conn, "table", MIGRATIONS_TABLE).await? {
+        return Ok(());
     }
+
+    // A fresh database has no scrobbles table yet; let every migration run in
+    // order and create the tracking table itself.
+    if !schema_object_exists(&mut *conn, "table", "scrobbles").await? {
+        return Ok(());
+    }
+
+    conn.ensure_migrations_table(MIGRATIONS_TABLE).await?;
+
+    let has_all_dates = schema_object_exists(&mut *conn, "table", "all_dates_tbl").await?
+        && schema_object_exists(&mut *conn, "view", "all_dates").await?;
+    let has_mbid = has_mbid_column(&mut *conn).await?;
+
+    for migration in migrator.iter() {
+        let already_applied = match migration.version {
+            SCROBBLES_VERSION => true,
+            ALL_DATES_VERSION => has_all_dates,
+            MBID_VERSION => has_mbid,
+            _ => false,
+        };
+
+        if already_applied {
+            conn.skip(MIGRATIONS_TABLE, migration).await?;
+        }
+    }
+
+    Ok(())
+}
+
+async fn apply_migrations(pool: &SqlitePool) -> Result<()> {
+    let mut conn = pool.acquire().await?;
+    baseline_legacy_database(&mut conn, &MIGRATOR).await?;
+    MIGRATOR.run(&mut *conn).await?;
 
     Ok(())
 }
@@ -53,8 +114,6 @@ pub async fn build_sqlite_database(username: &str) -> Result<()> {
         .connect_with(options)
         .await?;
 
-    sqlx::raw_sql(FIRST_MIGRATION).execute(&pool).await?;
-    sqlx::raw_sql(SECOND_MIGRATION).execute(&pool).await?;
     apply_migrations(&pool).await?;
 
     pool.close().await;
