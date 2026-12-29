@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2](https://github.com/nledford/rustfm-scraper/compare/v2.0.1...v2.0.2) - 2026-12-29
+
+### Fixed
+
+- *(security)* remove vulnerable rsa 0.9 from dependency graph
+
+### Other
+
+- *(release)* enforce single release-cutting path
+- *(release)* build container natively with cargo-chef cache
+
 ## [2.0.1](https://github.com/nledford/rustfm-scraper/compare/v2.0.0...v2.0.1) - 2026-12-29
 
 ### Fixed
