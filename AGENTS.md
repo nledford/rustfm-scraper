@@ -6,10 +6,12 @@ Guidance for coding agents working on rustfm-scraper, a Rust command-line app th
 
 **Ask first.** Get the maintainer's approval before:
 
-- pushing, or opening, editing, closing, or merging a pull request;
+- merging or closing a pull request;
 - starting or rerunning a GitHub Actions workflow;
 - changing GitHub settings, branch protection, or repository configuration;
 - touching the maintainer's real configuration or saved scrobble files.
+
+Pushing a feature branch from a worktree and opening or updating its pull request are the standard workflow and need no separate approval. Do not push directly to `main`.
 
 **The maintainer** is the repository owner, @nledford.
 
@@ -21,7 +23,8 @@ Guidance for coding agents working on rustfm-scraper, a Rust command-line app th
 
 Several agents may share the checkout:
 
-- Work in your own worktree: `git worktree add --no-track -b <branch> .worktrees/<slug> origin/main`.
+- Work in your own worktree: `git worktree add --no-track -b <branch> .worktrees/<slug> origin/main`. `.worktrees/` is git-ignored and lives inside the project folder.
+- Never edit, commit, or push directly on `main`; all changes land through a pull request.
 - Give each worktree its own `CARGO_TARGET_DIR`; do not share build output across checkouts.
 - Never use `git stash`, never run `rm -rf` on a shared path, and stop only processes you started, by PID.
 - Keep `Cargo.toml` valid and avoid editing files another agent owns.
@@ -142,7 +145,7 @@ For non-trivial behavior changes, get one independent adversarial review from a 
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `ci:`, `chore:`), one coherent change per commit, imperative subject, body saying why. Each commit should build and pass its tests, except the leading `test:` commit of a behavior change, which must compile and fail at run time.
 - **Never commit** API keys, `config.json`, real scrobble files, `.db` files, or build artifacts. Commit `Cargo.lock` with manifest changes.
 - **Keep unrelated changes separate.** Do not mix formatting, dependency updates, and behavior changes in one commit.
-- **Branch protection:** `main` requires the `build` status check and blocks force pushes and deletions. Do not bypass protection. Direct pushes are allowed, but ask the maintainer before pushing.
+- **Branch protection:** `main` requires the `build` status check and blocks force pushes and deletions. Do not bypass protection. Do not push directly to `main`; push the worktree branch and open a pull request.
 - **Pull requests:** one behavior per pull request, off `main`. State what changed, why, how it was verified, and any known limits. Do not merge without the maintainer's approval.
 
 ## Keeping this file lean
