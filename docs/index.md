@@ -6,6 +6,7 @@
 
 ```sh
 cargo install rustfm-scraper
+# or: brew tap nledford/rustfm-scraper && brew install rustfm-scraper
 rustfm-scraper fetch
 rustfm-scraper stats
 rustfm-scraper export koito
