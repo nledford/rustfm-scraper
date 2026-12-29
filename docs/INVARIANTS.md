@@ -19,6 +19,7 @@ These rules are non-negotiable. A change that touches one updates the test that 
 | I13 | Destination secrets are never stored in SQLite, history exports, or logs; destination adapters own transport/mapping, while the application owns selection, ledger state, and reporting. | `tests/export.rs`, `tests/architecture.rs` (destination adapter checks), `infrastructure::destinations` |
 | I14 | Catalog merges preserve sent/failed export ledger state for the surviving scrobble; deleting a merged-away scrobble must not cause a completed export to be repeated. | `tests/export.rs` (`catalog_merge_preserves_sent_export_ledger_state`), `merge_track` |
 | I15 | teal.fm record keys are valid deterministic 13-character TID-shaped keys and publication uses idempotent `putRecord` so retries/resumes do not duplicate records. | `tests/export.rs`, `tests/golden.rs`, `infrastructure::destinations::teal` property test |
+| I16 | New releases are cut only by merging a release-plz release PR on `main`; `release-plz` is the sole creator of version tags/GitHub Releases and triggers the artifact workflow via `workflow_dispatch`. Manual tag pushes do not publish artifacts. | `.github/workflows/release-plz.yml`, `.github/workflows/release.yml`, `release-plz.toml`, `docs/RELEASING.md` |
 
 ## Storage and data
 
