@@ -95,16 +95,67 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  container:
-    name: Publish container image
+  container-build:
+    name: Build container (${{ matrix.platform }})
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            suffix: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            suffix: arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=ghcr.io/nledford/rustfm-scraper,push-by-digest=true,name-canonical=true,push=true
+          build-args: VERSION=${{ github.ref_name }}
+          cache-from: type=gha,scope=container-${{ matrix.suffix }}
+          cache-to: type=gha,mode=max,scope=container-${{ matrix.suffix }}
+          provenance: true
+          sbom: true
+      - name: Export digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.suffix }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+
+  container-manifest:
+    name: Publish container image
+    needs: container-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 15
+    steps:
       - name: Compute image tags
         id: tags
         shell: bash
@@ -130,16 +181,30 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.tags.outputs.tags }}
-          build-args: VERSION=${{ github.ref_name }}
-          provenance: true
-          sbom: true
+          pattern: digest-*
+          path: /tmp/digests
+          merge-multiple: true
+      - name: Create multi-arch manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/nledford/rustfm-scraper"
+          images=()
+          for digest in /tmp/digests/*; do
+            [ -e "$digest" ] || continue
+            images+=("${IMAGE}@sha256:$(basename "$digest")")
+          done
+          if [ "${#images[@]}" -ne 2 ]; then
+            echo "expected 2 platform digests, found ${#images[@]}" >&2
+            exit 1
+          fi
+          tags=()
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && tags+=(-t "$tag")
+          done <<< "${{ steps.tags.outputs.tags }}"
+          docker buildx imagetools create "${tags[@]}" "${images[@]}"
 
   release-assets:
     name: Publish release assets
