@@ -9,7 +9,7 @@ license = "MIT"
 categories = [ "api-bindings", "multimedia" ]
 readme = "README.md"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 
 [dependencies]
 anyhow = "1.0.105"
@@ -28,3 +28,8 @@ tokio = { version = "1.55.1", features = [ "full" ] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
+cucumber = "0.23.0"
+
+[[test]]
+name = "acceptance"
+harness = false
