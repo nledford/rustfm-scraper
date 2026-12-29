@@ -6,12 +6,12 @@ Guidance for coding agents working on rustfm-scraper, a Rust command-line app th
 
 **Ask first.** Get the maintainer's approval before:
 
-- merging or closing a pull request;
+- closing a pull request without merging;
 - starting or rerunning a GitHub Actions workflow;
 - changing GitHub settings, branch protection, or repository configuration;
 - touching the maintainer's real configuration or saved scrobble files.
 
-Pushing a feature branch from a worktree and opening or updating its pull request are the standard workflow and need no separate approval. Do not push directly to `main`.
+Pushing a feature branch from a worktree, opening or updating its pull request, and merging it once its required checks pass are the standard workflow and need no separate approval. Do not push directly to `main`.
 
 **The maintainer** is the repository owner, @nledford.
 
@@ -146,7 +146,7 @@ For non-trivial behavior changes, get one independent adversarial review from a 
 - **Never commit** API keys, `config.json`, real scrobble files, `.db` files, or build artifacts. Commit `Cargo.lock` with manifest changes.
 - **Keep unrelated changes separate.** Do not mix formatting, dependency updates, and behavior changes in one commit.
 - **Branch protection:** `main` requires the `build` status check and blocks force pushes and deletions. Do not bypass protection. Do not push directly to `main`; push the worktree branch and open a pull request.
-- **Pull requests:** one behavior per pull request, off `main`. State what changed, why, how it was verified, and any known limits. Do not merge without the maintainer's approval.
+- **Pull requests:** one behavior per pull request, off `main`. State what changed, why, how it was verified, and any known limits. Merge when ready: the required checks pass on the head commit. Never merge with failing or pending required checks.
 
 ## Keeping this file lean
 
