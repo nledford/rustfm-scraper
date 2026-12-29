@@ -1,10 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use assert_cmd::Command;
+    use assert_cmd::cargo::cargo_bin_cmd;
 
     #[test]
     fn test_no_args() {
-        let mut cmd = Command::cargo_bin("rustfm-scraper").unwrap();
-        cmd.assert().failure();
+        cargo_bin_cmd!("rustfm-scraper").assert().failure();
     }
 }
