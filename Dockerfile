@@ -8,6 +8,10 @@ COPY tests/acceptance.rs ./tests/acceptance.rs
 RUN cargo build --locked --release
 
 FROM debian:bookworm-slim
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="rustfm-scraper" \
+      org.opencontainers.image.source="https://github.com/nledford/rustfm-scraper" \
+      org.opencontainers.image.version="${VERSION}"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

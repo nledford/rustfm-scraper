@@ -137,6 +137,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.tags.outputs.tags }}
+          build-args: VERSION=${{ github.ref_name }}
           provenance: true
           sbom: true
 
