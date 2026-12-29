@@ -37,14 +37,14 @@ Public Rust API includes every supported `pub` item in the library. Narrow modul
 | Incompatible CSV/JSON header or semantics, destructive SQLite migration, data-loss risk | **Major** (and bump schema/export version) |
 | New command/flag/destination, optional config field, optional export field with backward-compatible readers, additive migration | **Minor** |
 | Bug/security/performance fix, documentation, tests, internal refactor, dependency update preserving behavior | **Patch** |
-| Raising MSRV (currently Rust 1.94) | **Minor**, with release-note notice |
+| Raising MSRV (currently latest stable Rust 1.101) | **Minor**, with release-note notice |
 | External schema/lexicon update preserving old behavior | **Minor**; **Major** if users must migrate |
 
 - **Config:** new fields must be optional with serde defaults; removing/renaming fields is major. Add a config schema version when a migration is needed.
 - **CSV/JSON:** strict headers mean adding a column can break old readers. Bump `EXPORT_SCHEMA_VERSION` and document compatibility; treating incompatible export changes as major is preferred.
 - **SQLite:** never edit an existing migration. Add new migration files; automatic upgrades must preserve data. Destructive migrations require major and a backup/migration path.
 - **Deprecations:** mark Rust APIs with `#[deprecated]` and keep CLI aliases/warnings for at least one minor release before removal.
-- **MSRV:** 1.94 is the enforced minimum. Raising it is a minor release with notice and must keep the MSRV CI job green.
+- **MSRV:** 1.101 (current latest stable Rust) is the enforced minimum. The project tracks the latest stable Rust; raising it is a minor release with notice and must keep the MSRV CI job green.
 
 ## Pre-releases
 

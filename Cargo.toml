@@ -9,7 +9,7 @@ license = "MIT OR Apache-2.0"
 categories = [ "api-bindings", "multimedia" ]
 readme = "README.md"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.101"
 
 [dependencies]
 anyhow = "1.0.105"

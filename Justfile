@@ -43,7 +43,7 @@ verify: fmt-check lint check-boundaries test
 
 # Check the declared minimum supported Rust version
 msrv:
-    cargo +1.94.0 check --locked --all-targets
+    cargo +1.101.0 check --locked --all-targets
 
 # Run bounded property-based tests
 test-property:
