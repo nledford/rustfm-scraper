@@ -314,6 +314,11 @@ fn file_exists(world: &mut CliWorld, filename: String) {
     assert!(path.exists(), "expected {filename:?} to exist");
 }
 
+#[then("the saved configuration file does not exist")]
+fn config_file_does_not_exist(world: &mut CliWorld) {
+    assert!(!world.config_path().exists());
+}
+
 #[then(expr = "the file {string} does not exist")]
 fn file_does_not_exist(world: &mut CliWorld, filename: String) {
     let path = world.work_dir.join(&filename);
