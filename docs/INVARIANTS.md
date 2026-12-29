@@ -15,6 +15,8 @@ These rules are non-negotiable. A change that touches one updates the test that 
 | I9 | One SQLite database represents one Last.fm account; a mismatched `user.id` refuses writes, while same-ID username changes update the singleton profile. | `tests/migrations.rs` |
 | I10 | Catalog identity is MBID-first with normalized fallback lookup; MBID arrival merges colliding MBID-less rows transactionally and audits the merge. | `tests/catalog.rs` |
 | I11 | Scrobbles are immutable events; append is incremental and transactional, preserving duplicate protection `(track_id, scrobbled_at)` and first-observation provenance. | `tests/migrations.rs`, `tests/catalog.rs`, `tests/fetch_history.rs` |
+| I12 | Export is one-way; local SQLite remains authoritative. Completed export items are skipped on resume unless `--fresh`; a successful batch is acknowledged only after destination acceptance; dry-run performs no destination or ledger writes. | `tests/export.rs`, `features/cli/export.feature`, `application::export` |
+| I13 | Destination secrets are never stored in SQLite, history exports, or logs; destination adapters own transport/mapping, while the application owns selection, ledger state, and reporting. | `tests/export.rs`, `tests/architecture.rs` (destination adapter checks), `infrastructure::destinations` |
 
 ## Storage and data
 

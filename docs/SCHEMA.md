@@ -1,6 +1,6 @@
 # Fresh Single-User Schema Specification
 
-Status: implemented by the fresh initial migration `migrations/0001_initial_schema.sql` and the Phase 1 migration work (#67). This document defines the fresh SQLite schema and policy decisions for the single-account application. It intentionally does not define compatibility with legacy `<username>.db`, CSV, JSON, or migration baselining.
+Status: implemented by the fresh initial migration `migrations/0001_initial_schema.sql` and the Phase 1 migration work (#67). Export state is added separately by `migrations/0002_export_ledger.sql`; see [EXPORT.md](EXPORT.md). This document defines the fresh SQLite schema and policy decisions for the single-account application. It intentionally does not define compatibility with legacy `<username>.db`, CSV, JSON, or migration baselining.
 
 ## Scope and decisions
 
@@ -331,3 +331,8 @@ CSV and JSON are fresh versioned export projections, not authoritative stores. T
 
 - Decide whether a future catalog enrichment call should populate album URLs (`track.getInfo`) and whether a user-facing loved refresh command is worth its API cost.
 - Decide export retention/purge UX separately from the schema; no automatic TTL is implemented initially.
+
+
+## Export ledger (0002)
+
+`migrations/0002_export_ledger.sql` adds `export_runs` and `export_items` for outbound destination delivery. These tables are separate from immutable history: `export_runs` records destination/account, requested UTC window, status, timestamps, item counts, app version, and error code; `export_items` records one status per `(destination, destination_account, source_scrobble_id)` with attempts, error code, run reference, and sent timestamp. Deleting a source scrobble cascades to its ledger rows. Destination secrets are never stored in SQLite.

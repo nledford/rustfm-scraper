@@ -27,4 +27,10 @@ Terms used consistently in code, tests, scenarios, issues, and documentation. Ad
 | **Stats** | Derived statistics over a history: daily/weekly/monthly/yearly averages and the best month. |
 | **Best month** | The month-year label with the most scrobbles, formatted as `Month-YYYY`. |
 | **Now playing** | A Last.fm track without a scrobble date that is currently playing; it is removed before saving. |
-| **Bounded context** | A part of the domain with its own language and rules. For this application: history/fetch, statistics, and configuration. |
+| **Bounded context** | A part of the domain with its own language and rules. For this application: history/fetch, statistics, configuration, and outbound export. |
+| **Portable listen** | Destination-neutral export projection of a scrobble with UTC timestamp, display metadata, optional MBIDs/URLs, and provenance. Owned by `application::export::PortableListen`. |
+| **Destination** | An external site/app receipt for outbound history, such as Koito or teal.fm; implemented by an infrastructure adapter behind the `Destination` port. |
+| **Export run** | One outbound export attempt recorded in `export_runs` with destination/account, window, status, counts, timestamps, and error code. |
+| **Export item** | Ledger row in `export_items` tracking whether one source scrobble was sent or failed for a destination/account. |
+| **Export ledger** | Durable SQLite checkpoint (`export_runs`/`export_items`) used for resume and duplicate prevention; never contains destination secrets. |
+| **Dry run** | Export planning mode that reports selected/planned/skipped counts without destination writes, remote calls, or ledger mutation. |
