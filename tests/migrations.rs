@@ -142,6 +142,8 @@ async fn fresh_database_has_schema_tables_indexes_and_no_legacy_views() {
         "fetch_runs",
         "scrobbles",
         "catalog_merges",
+        "export_runs",
+        "export_items",
     ] {
         assert!(
             object_exists(&pool, "table", table).await,
@@ -175,6 +177,8 @@ async fn fresh_database_has_schema_tables_indexes_and_no_legacy_views() {
         "fetch_runs_started_at_idx",
         "scrobbles_scrobbled_at_idx",
         "catalog_merges_entity_idx",
+        "export_runs_destination_started_idx",
+        "export_items_destination_status_idx",
     ] {
         assert!(
             object_exists(&pool, "index", index).await,
@@ -222,7 +226,7 @@ async fn fresh_database_has_schema_tables_indexes_and_no_legacy_views() {
         );
     }
 
-    assert_eq!(applied_versions(&pool).await, vec![1]);
+    assert_eq!(applied_versions(&pool).await, vec![1, 2]);
 }
 
 #[tokio::test]
@@ -232,12 +236,12 @@ async fn repeated_pool_creation_is_idempotent() {
 
     for _ in 0..3 {
         let pool = store.pool().await.unwrap();
-        assert_eq!(applied_versions(&pool).await, vec![1]);
+        assert_eq!(applied_versions(&pool).await, vec![1, 2]);
         let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
             .fetch_one(&pool)
             .await
             .unwrap();
-        assert_eq!(count, 1);
+        assert_eq!(count, 2);
     }
 
     store.ensure_ready().await.unwrap();
@@ -246,7 +250,7 @@ async fn repeated_pool_creation_is_idempotent() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(count, 1);
+    assert_eq!(count, 2);
 }
 
 #[tokio::test]

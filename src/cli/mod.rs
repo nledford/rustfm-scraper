@@ -1,8 +1,10 @@
 use clap::{Parser, Subcommand};
 
 use crate::cli::config::ConfigSubCommand;
+use crate::cli::export::Export;
 
 pub mod config;
+pub mod export;
 pub mod fetch;
 pub mod presentation;
 
@@ -18,6 +20,7 @@ pub struct Opts {
 #[derive(Subcommand)]
 pub enum SubCommand {
     Config(Config),
+    Export(Export),
     Fetch(Fetch),
     Stats(Stats),
 }

@@ -69,6 +69,10 @@ stats *args:
 config *args:
     cargo run -- config {{args}}
 
+# Run the export subcommand with the given arguments
+export *args:
+    cargo run -- export {{args}}
+
 # Install the binary from this checkout
 install:
     cargo install --path .

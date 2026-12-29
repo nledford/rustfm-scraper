@@ -158,4 +158,58 @@ impl<W: Write> Reporter for ConsoleReporter<W> {
             stats.best_month.1.to_formatted_string(&self.locale)
         )
     }
+
+    fn export_started(&mut self, destination: &str, dry_run: bool) -> io::Result<()> {
+        if dry_run {
+            writeln!(self.writer, "Planning export to {destination} (dry run)...")
+        } else {
+            writeln!(self.writer, "Exporting history to {destination}...")
+        }
+    }
+
+    fn export_progress(
+        &mut self,
+        _destination: &str,
+        sent: usize,
+        failed: usize,
+    ) -> io::Result<()> {
+        writeln!(
+            self.writer,
+            "Export progress: {} sent, {} failed",
+            sent.to_formatted_string(&self.locale),
+            failed.to_formatted_string(&self.locale)
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn export_finished(
+        &mut self,
+        destination: &str,
+        seen: usize,
+        planned: usize,
+        sent: usize,
+        skipped: usize,
+        failed: usize,
+        dry_run: bool,
+    ) -> io::Result<()> {
+        if dry_run {
+            writeln!(
+                self.writer,
+                "Dry run for {destination}: {} seen, {} planned, {} already sent, {} failed",
+                seen.to_formatted_string(&self.locale),
+                planned.to_formatted_string(&self.locale),
+                skipped.to_formatted_string(&self.locale),
+                failed.to_formatted_string(&self.locale)
+            )
+        } else {
+            writeln!(
+                self.writer,
+                "Export to {destination} finished: {} seen, {} sent, {} skipped, {} failed",
+                seen.to_formatted_string(&self.locale),
+                sent.to_formatted_string(&self.locale),
+                skipped.to_formatted_string(&self.locale),
+                failed.to_formatted_string(&self.locale)
+            )
+        }
+    }
 }

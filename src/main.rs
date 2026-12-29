@@ -5,16 +5,22 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Parser;
 
-use rustfm_scraper::application::ports::{ConfigStore, ScrobbleStore};
+use rustfm_scraper::application::export::{ExportHistory, ExportRequest};
+use rustfm_scraper::application::ports::{ConfigStore, CredentialStore, ScrobbleStore};
 use rustfm_scraper::application::{CalculateStats, FetchHistory};
 use rustfm_scraper::cli::config::ConfigSubCommand;
+use rustfm_scraper::cli::export::{ExportDestination, KoitoExport, TealExport};
 use rustfm_scraper::cli::presentation::ConsoleReporter;
 use rustfm_scraper::cli::{Opts, SubCommand};
 use rustfm_scraper::infrastructure::calendar::SystemCalendar;
 use rustfm_scraper::infrastructure::clock::SystemClock;
 use rustfm_scraper::infrastructure::config::FileConfigStore;
+use rustfm_scraper::infrastructure::credentials::EnvCredentialStore;
+use rustfm_scraper::infrastructure::destinations::{
+    KoitoApiDestination, KoitoFileDestination, TealDestination,
+};
 use rustfm_scraper::infrastructure::lastfm::LastFmClient;
-use rustfm_scraper::infrastructure::storage::Storage;
+use rustfm_scraper::infrastructure::storage::{SqliteStore, Storage};
 
 fn main() -> Result<()> {
     // Set this before the async runtime spawns any threads.
@@ -70,6 +76,32 @@ async fn run() -> Result<()> {
                 ensure_storage_ready(&config, &data_dir).await?;
             }
         },
+        SubCommand::Export(e) => {
+            if config.storage_format != rustfm_scraper::application::config::StorageFormat::Sqlite {
+                anyhow::bail!(
+                    "export requires SQLite storage; run `config update` and select SQLite first"
+                );
+            }
+            let store = SqliteStore::new(&data_dir);
+            let clock = SystemClock::new();
+            let mut reporter = ConsoleReporter::new(io::stdout());
+            let request = ExportRequest {
+                from: e.from,
+                to: e.to,
+                dry_run: e.dry_run,
+                fresh: e.fresh,
+            };
+            let result = match e.destination {
+                ExportDestination::Koito(koito) => {
+                    export_koito(&store, &clock, &mut reporter, request, koito).await
+                }
+                ExportDestination::Teal(teal) => {
+                    export_teal(&store, &clock, &mut reporter, request, teal, e.yes).await
+                }
+            };
+            store.close().await?;
+            result?;
+        }
         SubCommand::Fetch(f) => {
             let music_source = lastfm_client(&config.api_key)?;
             let storage = Storage::new(config.storage_format.clone(), &data_dir);
@@ -101,6 +133,68 @@ async fn run() -> Result<()> {
         "Data provided by Last.fm — https://www.last.fm — subject to the Last.fm API Terms of Service (https://www.last.fm/api/tos)"
     );
 
+    Ok(())
+}
+
+async fn export_koito(
+    store: &SqliteStore,
+    clock: &SystemClock,
+    reporter: &mut ConsoleReporter<io::Stdout>,
+    request: ExportRequest,
+    koito: KoitoExport,
+) -> Result<()> {
+    if let Some(api_url) = koito.api_url {
+        let api_key = EnvCredentialStore::new()
+            .get("RUSTFM_KOITO_API_KEY")?
+            .unwrap_or_default();
+        let destination = KoitoApiDestination::new(&api_url, api_key)?;
+        ExportHistory::new(store, store, &destination, clock)
+            .execute(request, reporter)
+            .await?;
+    } else {
+        let output_dir = match koito.output_dir {
+            Some(dir) => dir,
+            None => data_dir()?.join("exports").join("koito"),
+        };
+        let destination = KoitoFileDestination::new(output_dir);
+        ExportHistory::new(store, store, &destination, clock)
+            .execute(request, reporter)
+            .await?;
+    }
+    Ok(())
+}
+
+async fn export_teal(
+    store: &SqliteStore,
+    clock: &SystemClock,
+    reporter: &mut ConsoleReporter<io::Stdout>,
+    request: ExportRequest,
+    teal: TealExport,
+    yes: bool,
+) -> Result<()> {
+    let did = teal
+        .did
+        .or_else(|| env::var("RUSTFM_TEAL_DID").ok())
+        .filter(|value| !value.trim().is_empty())
+        .context("teal.fm DID is required; set --did or RUSTFM_TEAL_DID")?;
+    let pds_url = teal
+        .pds_url
+        .or_else(|| env::var("RUSTFM_TEAL_PDS").ok())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "https://bsky.social".to_string());
+    let access_token = EnvCredentialStore::new()
+        .get("RUSTFM_TEAL_ACCESS_TOKEN")?
+        .unwrap_or_default();
+    if !request.dry_run && !yes {
+        anyhow::bail!(
+            "teal.fm records are public; pass --yes to confirm publishing to {}",
+            did
+        );
+    }
+    let destination = TealDestination::new(&pds_url, did, access_token)?;
+    ExportHistory::new(store, store, &destination, clock)
+        .execute(request, reporter)
+        .await?;
     Ok(())
 }
 
