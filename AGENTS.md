@@ -62,6 +62,9 @@ The repository also has a `Makefile.toml` with cargo-make tasks (`cargo make bui
 |---|---|
 | [Cargo.toml](Cargo.toml) | Edition, Rust version, dependencies, and feature flags |
 | [README.md](README.md) | User-facing install and usage overview |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Target hexagonal architecture, dependency rule, and module map |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | Ubiquitous language for code, scenarios, and docs |
+| [docs/INVARIANTS.md](docs/INVARIANTS.md) | Non-negotiable rules and the tests that prove them |
 | [migrations/](migrations/) | SQLite schema and views |
 | [tests/tests.rs](tests/tests.rs) | Integration tests |
 
@@ -96,7 +99,7 @@ Follow all three whenever possible. Deviating needs a stated reason in the pull 
 
 **Domain first (DDD).**
 
-- Use the ubiquitous language consistently in code, tests, scenarios, and docs. A new domain term goes into the project glossary first.
+- Use the ubiquitous language consistently in code, tests, scenarios, and docs. A new domain term goes into [docs/GLOSSARY.md](docs/GLOSSARY.md) first.
 - Respect bounded contexts and aggregates. Invariants live on the domain type or service that owns them, not in adapters or command handlers.
 - Parse outside input into domain types once, where it enters (Last.fm API responses, CSV/JSON files, SQLite rows, config, CLI arguments). The core takes those types, never raw strings. A type that cannot hold an invalid value beats a check plus its test.
 - Keep the dependency rule: rules with no I/O, async, or clock live in the domain; use cases and their ports depend on the domain; adapters (Last.fm HTTP, CSV/JSON/SQLite storage, config, CLI) depend inward. Adapters never depend on each other.
