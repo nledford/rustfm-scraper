@@ -98,6 +98,7 @@ Configuration lives in `release-plz.toml`. The workflow is fork-safe (`github.re
 - Per-artifact `.sha256` files and a combined `SHA256SUMS`.
 - GitHub build provenance attestations for release assets.
 - Multi-arch GHCR images (`linux/amd64`, `linux/arm64`) with OCI labels, provenance, and SBOM generation enabled.
+- Homebrew formula in `nledford/homebrew-rustfm-scraper` updated from `SHA256SUMS` when `HOMEBREW_TAP_TOKEN` is configured (`brew tap nledford/rustfm-scraper && brew install rustfm-scraper`).
 
 macOS notarization, Windows code signing, and cosign keyless signing require maintainer credentials/tooling. Do not publish unsigned artifacts as a stable release without documenting the limitation; add those secret-backed steps when credentials are provisioned.
 

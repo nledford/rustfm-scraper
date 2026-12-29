@@ -17,6 +17,13 @@ Install via `cargo`:
 cargo install rustfm-scraper
 ```
 
+or Homebrew (macOS and x86_64 Linux):
+
+```sh
+brew tap nledford/rustfm-scraper
+brew install rustfm-scraper
+```
+
 ## Usage
 
 The first run prompts for a Last.fm API key, default username, and storage format (CSV, JSON, or SQLite). Configuration is saved to your platform config directory. The database or export is saved under the platform data directory (`rustfm_scraper/`), not the current working directory; `RUSTFM_DATA_DIR` overrides that location for portable backups and tests.
