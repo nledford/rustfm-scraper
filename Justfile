@@ -49,8 +49,13 @@ msrv:
 test-property:
     cargo test --locked --test properties
 
-# Run scoped mutation testing; see .cargo/mutants.toml
+# Run mutation testing on locally changed code vs origin/main
 mutants:
+    git diff origin/main > .git/mutants.diff
+    cargo mutants --config .cargo/mutants.toml --in-diff .git/mutants.diff -- --lib --test domain --test export_engine --test fetch_history --test properties
+
+# Run the full scoped mutation suite (scheduled nightly on GitHub)
+mutants-full:
     cargo mutants --config .cargo/mutants.toml -- --lib --test domain --test export_engine --test fetch_history --test properties
 
 # Alias for verify

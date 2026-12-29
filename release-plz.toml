@@ -1,0 +1,10 @@
+# Single-crate release configuration. release-plz computes versions from
+# Conventional Commits, updates Cargo.toml/Cargo.lock/CHANGELOG.md, and creates
+# the release PR. Publishing happens only when a release PR is merged.
+[workspace]
+release_always = false
+changelog_update = true
+dependencies_update = false
+git_release_enable = true
+git_tag_enable = true
+pr_labels = ["release"]

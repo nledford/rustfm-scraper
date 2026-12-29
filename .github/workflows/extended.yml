@@ -2,7 +2,7 @@ name: Extended tests
 
 on:
   schedule:
-    - cron: "23 4 * * 1"
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -42,4 +42,4 @@ jobs:
         with:
           tool: just,cargo-mutants
       - name: Run scoped mutation tests
-        run: just mutants
+        run: just mutants-full
