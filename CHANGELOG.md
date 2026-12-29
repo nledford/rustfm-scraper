@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/nledford/rustfm-scraper/compare/v1.0.1...v2.0.0) - 2026-12-29
+
+### Added
+
+- *(teal)* add ATProto OAuth and OS keyring credential storage
+
+### Fixed
+
+- *(release)* repair container, Windows, and macOS ARM builds
+
+### Other
+
+- add mdBook GitHub Pages site
+- *(msrv)* track current stable Rust 1.101
+- *(release-plz)* allow manual workflow dispatch
+- *(release)* trigger artifact workflow after release-plz creates a tag
+
 ## [1.0.1](https://github.com/nledford/rustfm-scraper/compare/v1.0.0...v1.0.1) - 2026-12-29
 
 ### Other
