@@ -1,12 +1,14 @@
 use std::env;
+use std::io::{self, Write};
 
 use anyhow::Result;
 use clap::Parser;
 
+use rustfm_scraper::app;
 use rustfm_scraper::app::config::ConfigSubCommand;
 use rustfm_scraper::app::{Opts, SubCommand};
-use rustfm_scraper::config::Config;
-use rustfm_scraper::{app, config};
+use rustfm_scraper::application::ports::ConfigStore;
+use rustfm_scraper::config::FileConfigStore;
 
 fn main() -> Result<()> {
     // Set this before the async runtime spawns any threads.
@@ -20,20 +22,32 @@ fn main() -> Result<()> {
 
 async fn run() -> Result<()> {
     let opts = Opts::parse();
+    let store = FileConfigStore::default_path()?;
 
-    // First check if a config file has been created
-    // If not, prompt the user to create one
-    if !config::check_if_config_exists() {
-        config::initialize_config().await?;
-    }
-
-    let config = Config::load_config().await?;
+    let config = {
+        let mut input = io::stdin().lock();
+        let mut output = io::stdout().lock();
+        let config =
+            app::config::load_or_initialize_config(&store, &mut input, &mut output).await?;
+        output.flush()?;
+        config
+    };
 
     match opts.subcmd {
         SubCommand::Config(c) => match c.subcmd {
-            ConfigSubCommand::Delete(_) => config.delete_config()?,
-            ConfigSubCommand::Print(p) => config.print_config(p.full_config),
-            ConfigSubCommand::Update(_) => config::update_config().await?,
+            ConfigSubCommand::Delete(_) => store.delete()?,
+            ConfigSubCommand::Print(p) => app::config::print_config(&config, p.full_config),
+            ConfigSubCommand::Update(_) => {
+                let config = {
+                    let mut input = io::stdin().lock();
+                    let mut output = io::stdout().lock();
+                    let config =
+                        app::config::update_config(&store, config, &mut input, &mut output)?;
+                    output.flush()?;
+                    config
+                };
+                app::config::ensure_sqlite_database(&config).await?;
+            }
         },
         SubCommand::Fetch(f) => app::fetch::fetch(f, config).await?,
         SubCommand::Stats(s) => app::stats::stats(s, config)?,
