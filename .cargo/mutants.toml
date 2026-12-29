@@ -1,10 +1,9 @@
-# Focus mutation testing on pure domain/application rules and mapping logic.
+# Full scoped mutation testing runs nightly on GitHub. Local `just mutants`
+# passes --in-diff to focus only on changed code.
 examine_globs = [
   "src/domain/**/*.rs",
   "src/application/**/*.rs",
 ]
-# Mutants in formatting/error conversion are often equivalent and covered by
-# integration tests instead; keep the scope focused on behavioral rules.
 exclude_re = [
   "Display",
   "Debug",

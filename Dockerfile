@@ -1,35 +1,20 @@
-# `DOCKER_BUILDKIT=1 docker build  .`
-
-#------------------------------------------------------------------------------
-# Build Stage
-#------------------------------------------------------------------------------
-
-FROM ekidd/rust-musl-builder:latest AS builder
-WORKDIR ./
-
-# Download and compile dependencies
-RUN USER=root cargo new --bin rustfm-scraper
-WORKDIR ./rustfm-scraper
+# syntax=docker/dockerfile:1
+FROM rust:1.94-bookworm AS builder
+WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
-RUN cargo build --release
-
-# Build the exe using actual source code
 COPY src ./src
-RUN cargo build --release
+COPY migrations ./migrations
+RUN cargo build --locked --release
 
-#------------------------------------------------------------------------------
-# Final Stage
-#------------------------------------------------------------------------------
-
-FROM alpine:latest
-
-# Install ca-certificates for openssl
-RUN apk --no-cache add ca-certificates
-
-#COPY --from=builder /usr/local/cargo/bin/rustfm-scraper .
-COPY --from=builder \
-    /home/rust/src/rustfm-scraper/target/x86_64-unknown-linux-musl/release/rustfm-scraper \
-    /usr/local/bin
-
-USER 1000
-CMD /usr/local/bin/rustfm-scraper
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin app
+COPY --from=builder /app/target/release/rustfm-scraper /usr/local/bin/rustfm-scraper
+USER app
+ENV HOME=/home/app \
+    RUSTFM_DATA_DIR=/data
+VOLUME ["/data", "/home/app/.config"]
+ENTRYPOINT ["rustfm-scraper"]
+CMD ["--help"]

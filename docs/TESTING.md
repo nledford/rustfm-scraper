@@ -23,13 +23,13 @@ This project uses each testing technique where it provides the strongest signal.
 - **Golden fixtures are external contracts.** Normalize or exclude volatile values (timestamps, run/file names, process IDs, absolute temp paths, progress ordering). Update fixtures intentionally when a destination schema or mapping changes; see `tests/fixtures/README.md`.
 - **Regression tests are traceable.** Each fix names the invariant or issue it guards; extend `docs/INVARIANTS.md` rather than maintaining a parallel catalog.
 - **Property tests state invariants in prose.** Generators are bounded, failures shrink, and deterministic seeds/regressions are committed. `PROPTEST_CASES` controls the run size; CI uses a small PR set and the scheduled extended workflow uses a larger set.
-- **Mutation testing is advisory.** `.cargo/mutants.toml` scopes cargo-mutants to pure domain/application rules and uses focused test targets. Surviving mutants are triaged into tests or documented as equivalent/unreachable; no mutation percentage gate.
+- **Mutation testing is advisory.** `.cargo/mutants.toml` scopes cargo-mutants to pure domain/application rules and uses focused test targets. Local `just mutants` uses `--in-diff` against `origin/main`; the scheduled nightly GitHub workflow runs the full scoped suite (`just mutants-full`). Surviving mutants are triaged into tests or documented as equivalent/unreachable; no mutation percentage gate.
 
 ## CI tiers
 
 - **Required PR gate: `just verify`** — formatting, locked clippy, architecture boundaries, and locked test suite (including BDD).
 - **MSRV job** — compiles all targets with the declared Rust 1.94 toolchain.
-- **Scheduled extended workflow (`.github/workflows/extended.yml`)** — larger `PROPTEST_CASES` and scoped `just mutants` on a weekly cron or manual dispatch.
+- **Scheduled extended workflow (`.github/workflows/extended.yml`)** — nightly larger `PROPTEST_CASES` and full scoped `just mutants-full` on a nightly cron or manual dispatch.
 - **Nextest caveat:** `cargo-nextest` does not execute the custom cucumber `acceptance` harness (`harness = false`) or doctests. Any future nextest adoption must retain `cargo test --locked --test acceptance` and `cargo test --locked --doc` and assert scenarios ran.
 - **Platform coverage:** required CI runs on Linux. macOS path branches and Windows behavior are not currently exercised in required CI; document support expectations before adding platform-specific behavior.
 

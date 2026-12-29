@@ -2176,7 +2176,7 @@ dependencies = [
 
 [[package]]
 name = "rustfm-scraper"
-version = "1.0.4"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "assert_cmd",

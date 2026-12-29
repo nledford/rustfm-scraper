@@ -72,3 +72,14 @@ target/
 *.csv
 *.sqlite
 *.db
+
+# Repository and test-only files
+.git
+.github
+.worktrees
+.cargo
+tests
+features
+docs
+target
+*.json
