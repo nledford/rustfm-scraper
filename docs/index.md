@@ -10,6 +10,8 @@ rustfm-scraper fetch
 rustfm-scraper stats
 rustfm-scraper export koito
 rustfm-scraper export teal --did did:plc:example --yes
+rustfm-scraper update --check
+rustfm-scraper update
 ```
 
 The first run prompts for a Last.fm API key, default username, and storage format. Configuration is saved to the platform config directory; data is stored under the platform data directory (`rustfm_scraper/`) unless `RUSTFM_DATA_DIR` overrides it.

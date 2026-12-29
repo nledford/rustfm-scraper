@@ -8,3 +8,4 @@ pub mod destinations;
 pub(crate) mod fs;
 pub mod lastfm;
 pub mod storage;
+pub mod update;
