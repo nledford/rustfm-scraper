@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.1](https://github.com/nledford/rustfm-scraper/compare/v3.0.0...v3.0.1) - 2026-12-30
+
+### Fixed
+
+- *(cli)* make Koito file ledger portable and align options and wording ([#139](https://github.com/nledford/rustfm-scraper/pull/139))
+
+### Other
+
+- *(rust)* document refactored modules and add rustdoc examples
+- *(storage)* split sqlite adapter modules
+- *(cli)* split binary command handlers from main
+
 ## [3.0.0](https://github.com/nledford/rustfm-scraper/compare/v2.0.2...v3.0.0) - 2026-12-29
 
 ### Added
