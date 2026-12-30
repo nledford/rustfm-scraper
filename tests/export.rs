@@ -714,3 +714,50 @@ fn destination_constructors_reject_unsafe_urls() {
         );
     }
 }
+
+#[tokio::test]
+async fn koito_file_ledger_is_portable_across_output_dirs() {
+    use rustfm_scraper::application::ports::Destination;
+
+    let dir = TempDir::new();
+    let store = SqliteStore::new(&dir.path);
+    seed(
+        &store,
+        vec![
+            scrobble(100, "First", Some("Album"), None),
+            scrobble(200, "Second", Some("Album"), None),
+        ],
+    )
+    .await;
+
+    let output_dir_a = dir.path.join("backup-a").join("exports").join("koito");
+    let output_dir_b = dir.path.join("backup-b").join("exports").join("koito");
+    let dest_a = KoitoFileDestination::new(&output_dir_a);
+    let dest_b = KoitoFileDestination::new(&output_dir_b);
+
+    assert_eq!(
+        dest_a.descriptor().account_key,
+        dest_b.descriptor().account_key,
+        "Koito file ledger account_key must not depend on output directory path"
+    );
+
+    let clock = FixedClock(FETCHED_AT);
+    let source: &dyn ExportHistorySource = &store;
+    let ledger: &dyn ExportLedger = &store;
+    let mut reporter = ConsoleReporter::new(Vec::new());
+
+    let first = ExportHistory::new(source, ledger, &dest_a, &clock)
+        .execute(ExportRequest::default(), &mut reporter)
+        .await
+        .unwrap();
+    assert_eq!(first.sent, 2);
+    assert_eq!(koito_files(&output_dir_a).len(), 1);
+
+    let second = ExportHistory::new(source, ledger, &dest_b, &clock)
+        .execute(ExportRequest::default(), &mut reporter)
+        .await
+        .unwrap();
+    assert_eq!(second.sent, 0);
+    assert_eq!(second.skipped, 2);
+    assert!(koito_files(&output_dir_b).is_empty());
+}

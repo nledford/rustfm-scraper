@@ -55,6 +55,7 @@ impl<'a> FetchHistory<'a> {
         request: FetchRequest,
         reporter: &mut dyn Reporter,
     ) -> Result<FetchOutcome> {
+        reporter.set_storage_kind(self.store.kind());
         reporter.fetching_profile(&request.username)?;
         let user = self.music_source.fetch_profile(&request.username).await?;
         reporter.profile(&user)?;

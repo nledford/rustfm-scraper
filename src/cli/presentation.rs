@@ -11,6 +11,7 @@ use crate::domain::{Stats, UserProfile};
 pub struct ConsoleReporter<W: Write> {
     writer: W,
     locale: Locale,
+    storage_kind: StorageKind,
 }
 
 impl<W: Write> ConsoleReporter<W> {
@@ -18,11 +19,21 @@ impl<W: Write> ConsoleReporter<W> {
         Self {
             writer,
             locale: system_locale(),
+            storage_kind: StorageKind::File,
         }
     }
 
     pub fn with_locale(writer: W, locale: Locale) -> Self {
-        Self { writer, locale }
+        Self {
+            writer,
+            locale,
+            storage_kind: StorageKind::File,
+        }
+    }
+
+    pub fn with_storage_kind(mut self, storage_kind: StorageKind) -> Self {
+        self.storage_kind = storage_kind;
+        self
     }
 
     pub fn into_inner(self) -> W {
@@ -56,6 +67,10 @@ fn locale_from_name(name: &str) -> Locale {
 }
 
 impl<W: Write> Reporter for ConsoleReporter<W> {
+    fn set_storage_kind(&mut self, kind: StorageKind) {
+        self.storage_kind = kind;
+    }
+
     fn fetching_profile(&mut self, username: &str) -> io::Result<()> {
         writeln!(self.writer, "Fetching user profile `{username}`...")
     }
@@ -93,36 +108,51 @@ impl<W: Write> Reporter for ConsoleReporter<W> {
     }
 
     fn saving_new_tracks(&mut self, count: usize) -> io::Result<()> {
+        let target = match self.storage_kind {
+            StorageKind::Database => "database",
+            StorageKind::File => "file",
+        };
         match count {
-            1 => writeln!(self.writer, "Saving one new track to existing file..."),
+            1 => writeln!(self.writer, "Saving one new track to existing {target}..."),
             _ => writeln!(
                 self.writer,
-                "Saving {} new tracks to existing file...",
+                "Saving {} new tracks to existing {target}...",
                 count.to_formatted_string(&self.locale)
             ),
         }
     }
 
     fn saving_tracks(&mut self, count: usize) -> io::Result<()> {
+        let target = match self.storage_kind {
+            StorageKind::Database => "database",
+            StorageKind::File => "file",
+        };
         writeln!(
             self.writer,
-            "Saving {} tracks to file...",
+            "Saving {} tracks to {target}...",
             count.to_formatted_string(&self.locale)
         )
     }
 
     fn saved(&mut self, total: i32, expected: i32, current_day: bool) -> io::Result<()> {
         if total != expected && !current_day {
+            let (location, hint) = match self.storage_kind {
+                StorageKind::Database => (
+                    "the database",
+                    "Please consider replacing the saved history with the `-n` flag.",
+                ),
+                StorageKind::File => (
+                    "the file",
+                    "Please consider creating a new file with the new file flag. `-n`",
+                ),
+            };
             writeln!(
                 self.writer,
-                "{} scrobbles were saved to the file, when {} scrobbles were expected.",
+                "{} scrobbles were saved to {location}, when {} scrobbles were expected.",
                 total.to_formatted_string(&self.locale),
                 expected.to_formatted_string(&self.locale)
             )?;
-            writeln!(
-                self.writer,
-                "Please consider creating a new file with the new file flag. `-n`"
-            )
+            writeln!(self.writer, "{hint}")
         } else {
             match total {
                 1 => writeln!(self.writer, "One scrobble saved"),
@@ -136,10 +166,16 @@ impl<W: Write> Reporter for ConsoleReporter<W> {
     }
 
     fn no_saved_file(&mut self, username: &str) -> io::Result<()> {
-        writeln!(
-            self.writer,
-            "No file for `{username}` exists. Stats cannot be calculated."
-        )
+        match self.storage_kind {
+            StorageKind::Database => writeln!(
+                self.writer,
+                "No saved history in the database for `{username}` exists. Stats cannot be calculated."
+            ),
+            StorageKind::File => writeln!(
+                self.writer,
+                "No file for `{username}` exists. Stats cannot be calculated."
+            ),
+        }
     }
 
     fn crunching_stats(&mut self, username: &str) -> io::Result<()> {

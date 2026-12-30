@@ -140,12 +140,7 @@ impl Destination for KoitoFileDestination {
         DestinationDescriptor {
             id: "koito-file".to_string(),
             display_name: "Koito import file".to_string(),
-            account_key: format!(
-                "koito-file:{}",
-                std::path::absolute(&self.output_dir)
-                    .unwrap_or_else(|_| self.output_dir.clone())
-                    .display()
-            ),
+            account_key: "default".to_string(),
             batch_size: 500,
             public: false,
         }

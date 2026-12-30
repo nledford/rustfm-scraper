@@ -33,7 +33,7 @@ rustfm-scraper export koito --fresh
 
 ## Koito file export
 
-By default, Koito files are written to `<data-dir>/exports/koito/`. Each batch is an atomic, private (`0600`) file named `koito_export_<run-id>_<batch>.json`. The file contains:
+By default, Koito files are written to `<data-dir>/exports/koito/`. Each batch is an atomic, private (`0600`) file named `koito_export_<run-id>_<batch>.json`. Koito file exports use a path-independent ledger key (`default`) so moving the data directory or backup preserves resume state; pass `--fresh` to re-export completed items. `--output-dir` and `--api-url` are mutually exclusive. The file contains:
 
 - `version: "1"`
 - `exported_at` (UTC RFC3339)

@@ -25,6 +25,8 @@ Feature: Fetch listening history
     And the Last.fm API is available with 2 scrobbles
     When the owner runs "fetch"
     Then the command succeeds
+    And the output contains "Saving 2 tracks to database..."
+    And the output does not contain "to file"
     And the output contains "2 scrobbles saved."
     And the file "rustfm-scraper.db" exists
 
