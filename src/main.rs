@@ -10,7 +10,7 @@ mod commands;
 // Command implementations and concrete adapter wiring live in `commands`.
 use commands::{data_dir, ensure_storage_ready, export_koito, export_teal, lastfm_client};
 use rustfm_scraper::application::export::ExportRequest;
-use rustfm_scraper::application::ports::ConfigStore;
+use rustfm_scraper::application::ports::{ConfigStore, ScrobbleStore};
 use rustfm_scraper::application::{CalculateStats, FetchHistory};
 use rustfm_scraper::cli::config::ConfigSubCommand;
 use rustfm_scraper::cli::export::ExportDestination;
@@ -112,7 +112,7 @@ async fn run() -> Result<()> {
             let music_source = lastfm_client(&config.api_key)?;
             let storage = Storage::new(config.storage_format.clone(), &data_dir);
             let clock = SystemClock::new();
-            let mut reporter = ConsoleReporter::new(io::stdout());
+            let mut reporter = ConsoleReporter::new(io::stdout()).with_storage_kind(storage.kind());
             let request = rustfm_scraper::cli::fetch::request(f, &config);
 
             let result = FetchHistory::new(&music_source, &storage, &clock)
@@ -127,7 +127,7 @@ async fn run() -> Result<()> {
         SubCommand::Stats(_) => {
             let storage = Storage::new(config.storage_format, &data_dir);
             let calendar = SystemCalendar::from_env()?;
-            let mut reporter = ConsoleReporter::new(io::stdout());
+            let mut reporter = ConsoleReporter::new(io::stdout()).with_storage_kind(storage.kind());
 
             let result = CalculateStats::new(&storage, &calendar)
                 .execute(&config.default_username, &mut reporter)

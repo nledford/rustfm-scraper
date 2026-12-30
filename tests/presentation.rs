@@ -94,3 +94,27 @@ fn presenter_formats_missing_stats_and_stats_with_locale() {
     assert!(output.contains("Average Tracks Per Day:"));
     assert!(output.contains("Best Month: January-2021 (2 scrobbles)"));
 }
+
+#[test]
+fn presenter_uses_database_wording_when_storage_kind_is_database() {
+    let mut reporter = ConsoleReporter::with_locale(Vec::new(), Locale::en)
+        .with_storage_kind(StorageKind::Database);
+    reporter.saving_new_tracks(1).unwrap();
+    reporter.saving_new_tracks(2).unwrap();
+    reporter.saving_tracks(3).unwrap();
+    reporter.saved(2, 5, false).unwrap();
+    reporter.no_saved_file("tester").unwrap();
+
+    let output = String::from_utf8(reporter.into_inner()).unwrap();
+    assert!(output.contains("Saving one new track to existing database..."));
+    assert!(output.contains("Saving 2 new tracks to existing database..."));
+    assert!(output.contains("Saving 3 tracks to database..."));
+    assert!(
+        output.contains("2 scrobbles were saved to the database, when 5 scrobbles were expected.")
+    );
+    assert!(output.contains("Please consider replacing the saved history with the `-n` flag."));
+    assert!(output.contains(
+        "No saved history in the database for `tester` exists. Stats cannot be calculated."
+    ));
+    assert!(!output.contains("file"));
+}

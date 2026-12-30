@@ -19,6 +19,7 @@ impl<'a> CalculateStats<'a> {
         display_name: &str,
         reporter: &mut dyn Reporter,
     ) -> Result<Option<Stats>> {
+        reporter.set_storage_kind(self.store.kind());
         let Some(history) = self.store.load().await? else {
             reporter.no_saved_file(display_name)?;
             return Ok(None);

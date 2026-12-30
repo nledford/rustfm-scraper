@@ -5,6 +5,7 @@ use crate::domain::{Stats, UserProfile};
 
 /// User-facing progress and result output used by application use cases.
 pub trait Reporter {
+    fn set_storage_kind(&mut self, _kind: StorageKind) {}
     fn fetching_profile(&mut self, username: &str) -> io::Result<()>;
     fn profile(&mut self, user: &UserProfile) -> io::Result<()>;
     fn existing_storage_missing(&mut self, username: &str, kind: StorageKind) -> io::Result<()>;

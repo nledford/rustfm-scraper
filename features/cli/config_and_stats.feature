@@ -29,6 +29,12 @@ Feature: Inspect configuration and calculate statistics
     Then the command succeeds
     And the output contains "No file for `tester` exists. Stats cannot be calculated."
 
+  Scenario: Report missing saved history for SQLite statistics
+    Given a saved configuration for "tester" using Sqlite with API key "secret-key"
+    When the owner runs "stats"
+    Then the command succeeds
+    And the output contains "No saved history in the database for `tester` exists. Stats cannot be calculated."
+
   Scenario: Calculate statistics from a saved JSON file
     Given a saved configuration for "tester" using JSON with API key "secret-key"
     And a saved scrobbles file "rustfm-scraper.json" with 2 scrobbles in January 2021

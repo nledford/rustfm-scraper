@@ -59,3 +59,9 @@ Feature: Export listening history to external destinations
     When the owner runs "export teal --did did:plc:test --pds-url http://127.0.0.1:1"
     Then the command fails
     And the error output contains "teal.fm records are public"
+
+  Scenario: Reject conflicting Koito file and API options
+    Given a saved configuration for "tester" using Sqlite with API key "secret-key"
+    When the owner runs "export koito --api-url https://koito.example --output-dir ./koito-out"
+    Then the command fails
+    And the error output contains "cannot be used with"
